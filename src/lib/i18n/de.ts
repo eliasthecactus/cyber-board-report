@@ -607,8 +607,6 @@ export const de: Record<TranslationKey, string> = {
   "slidesView.exitPresentation": "Präsentation beenden",
   "slidesView.goTo": "Zu Folie {number}",
   "slidesView.navigation": "Folien",
-  "slide.more.one": "+1 weiterer Eintrag (nicht angezeigt)",
-  "slide.more.other": "+{count} weitere Einträge (nicht angezeigt)",
   "editor.slideCapacity": "Die Folie zeigt {max} von {total} Einträgen. Die übrigen bleiben im Bericht, erscheinen aber nicht auf der Folie.",
   "editor.importSectionDialogTitle": "Abschnitt importieren",
   "editor.importSectionAction": "Abschnitt ersetzen",

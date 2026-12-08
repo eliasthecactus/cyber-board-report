@@ -1,13 +1,19 @@
 import type PptxGenJS from "pptxgenjs";
 import type { AppLanguage, AppSettings, DomainItem, DomainTrend, Level, Report } from "@/types";
 import { formatDate, type TFunction } from "@/lib/i18n";
-import { accentFor, SLIDE_HEIGHT, SLIDE_LIMITS, SLIDE_WIDTH, type Accent } from "@/components/slides/slideConstants";
-import { visibleSlides, type SlideId } from "@/components/slides/slideRegistry";
+import { accentFor, SLIDE_HEIGHT, SLIDE_WIDTH, type Accent } from "@/components/slides/slideConstants";
+import { deckPages, type SlideId } from "@/components/slides/slideRegistry";
 import { levelColor, matrixCell, matrixTone, palette, riskStatColor, riskTrendColor, statusColor } from "@/components/slides/palette";
-import { kpiSeries, trendColors } from "@/components/slides/slides/KPISlide";
-import { kpisToExplain } from "@/components/slides/slides/KPIExplanationsSlide";
+import { rowsOf, textLines } from "@/components/slides/pagination";
+import { kpiPages, kpiSeries, trendColors } from "@/components/slides/slides/KPISlide";
+import { kpiExplanationHeight, kpiExplanationPages } from "@/components/slides/slides/KPIExplanationsSlide";
 import { LEVELS } from "@/components/slides/RiskMatrix";
 import { risksForSlide } from "@/components/slides/slides/TopRisksSlide";
+import { incidentHeight, incidentPages } from "@/components/slides/slides/IncidentsSlide";
+import { decisionHeight, decisionPages } from "@/components/slides/slides/DecisionsSlide";
+import { initiativeHeight, initiativePages } from "@/components/slides/slides/InitiativesSlide";
+import { domainItemHeight, domainPages } from "@/components/slides/slides/DomainSlide";
+import { emergingRiskHeight, outlookPages, outlookTextHeight } from "@/components/slides/slides/OutlookSlide";
 
 /*
  * Native, editable PowerPoint export. Slides are laid out in the same pixel
@@ -40,6 +46,9 @@ interface Ctx {
   logo: { data: string; w: number; h: number } | null;
   page: number;
   total: number;
+  /** Which of its section's slides is being built, when the section takes `parts` > 1 slides. */
+  part: number;
+  parts: number;
 }
 
 function text(slide: Slide, value: string | PptxGenJS.TextProps[], x: number, y: number, w: number, h: number, opts: TextOpts = {}) {
@@ -133,7 +142,11 @@ function frame(ctx: Ctx, title: string): Slide {
     line: { color: c(ctx.accent.fill), width: 0 },
     rectRadius: 0.5,
   });
-  text(slide, title, PAD_X + 20, 48, 900, 44, {
+  const heading: PptxGenJS.TextProps[] = [{ text: title }];
+  if (ctx.parts > 1) {
+    heading.push({ text: `  ${ctx.part + 1}/${ctx.parts}`, options: { color: c(palette.faint) } });
+  }
+  text(slide, heading, PAD_X + 20, 48, 900, 44, {
     fontSize: pt(30),
     bold: true,
     color: c(palette.text),
@@ -155,14 +168,32 @@ function emptyNote(slide: Slide, value: string) {
   text(slide, value, PAD_X, CONTENT_TOP, CONTENT_W, 30, { italic: true, fontSize: pt(15), color: c(palette.faint) });
 }
 
-function moreNote(ctx: Ctx, slide: Slide, count: number, y: number) {
-  if (count > 0) {
-    text(slide, ctx.t("slide.more", { count }), PAD_X, y, CONTENT_W, 24, {
-      italic: true,
-      fontSize: pt(14),
-      color: c(palette.faint),
-    });
-  }
+interface Cell<T> {
+  item: T;
+  index: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Positions cards in rows of `columns` with the HTML slides' 12 px gap, each
+ * row as tall as its tallest card and the block centred vertically in the
+ * content area like the HTML slides.
+ */
+function grid<T>(items: readonly T[], columns: number, height: (item: T) => number): Cell<T>[] {
+  const gap = 12;
+  const w = (CONTENT_W - gap * (columns - 1)) / columns;
+  const rows = rowsOf(items, columns);
+  const rowHeights = rows.map((row) => Math.max(...row.map(height)));
+  const total = rowHeights.reduce((sum, h) => sum + h, 0) + gap * (rows.length - 1);
+  let y = CONTENT_TOP + Math.max(0, (CONTENT_BOTTOM - CONTENT_TOP - total) / 2);
+  return rows.flatMap((row, r) => {
+    const top = y;
+    y += rowHeights[r] + gap;
+    return row.map((item, col) => ({ item, index: r * columns + col, x: PAD_X + col * (w + gap), y: top, w, h: rowHeights[r] }));
+  });
 }
 
 // ── Slides ────────────────────────────────────────────────────────────────
@@ -364,47 +395,44 @@ const TREND_ARROW: Record<DomainTrend, string> = { more: "↗", stable: "–", l
 function listSlide(ctx: Ctx, title: string, items: DomainItem[], emptyKey: "slide.threat.none" | "slide.domain.none", showTrend: boolean) {
   const { t } = ctx;
   const slide = frame(ctx, title);
-  const visible = items.filter((item) => item.text.trim());
-  if (visible.length === 0) {
+  const shown = domainPages(items, showTrend)[ctx.part];
+  if (shown.length === 0) {
     emptyNote(slide, t(emptyKey));
     return;
   }
-  const shown = visible.slice(0, SLIDE_LIMITS.domainItems);
-  const cardW = (CONTENT_W - 12) / 2;
-  const cardH = 112;
-  shown.forEach((item, i) => {
-    const x = PAD_X + (i % 2) * (cardW + 12);
-    const y = CONTENT_TOP + Math.floor(i / 2) * (cardH + 12);
-    box(ctx, slide, x, y, cardW, cardH);
+  for (const { item, x, y, w, h } of grid(shown, 2, (item) => domainItemHeight(item, showTrend))) {
+    const textW = w - 68;
+    box(ctx, slide, x, y, w, h);
     text(slide, TREND_ARROW[item.trend], x + 16, y + 14, 24, 24, { bold: true, fontSize: pt(16), color: c(palette.muted), align: "center" });
-    text(slide, item.text, x + 52, y + 14, cardW - 68, 22, { bold: true, fontSize: pt(15), color: c(palette.text) });
+    const textH = textLines(item.text, 15, textW, { bold: true }) * 20.625;
+    text(slide, item.text, x + 52, y + 16, textW, textH, { bold: true, fontSize: pt(15), color: c(palette.text) });
+    let nextY = y + 16 + textH;
     if (item.detail) {
-      text(slide, item.detail, x + 52, y + 38, cardW - 68, showTrend ? 44 : 60, { fontSize: pt(13), color: c(palette.body) });
+      const detailH = textLines(item.detail, 13, textW) * 17.875;
+      text(slide, item.detail, x + 52, nextY + 2, textW, detailH, { fontSize: pt(13), color: c(palette.body) });
+      nextY += 2 + detailH;
     }
     if (showTrend) {
-      text(slide, t(`trend.${item.trend}`).toUpperCase(), x + 52, y + cardH - 26, cardW - 68, 16, { bold: true, fontSize: pt(11), color: c(palette.muted) });
+      text(slide, t(`trend.${item.trend}`).toUpperCase(), x + 52, nextY + 4, textW, 16, { bold: true, fontSize: pt(11), color: c(palette.muted) });
     }
-  });
-  moreNote(ctx, slide, visible.length - shown.length, CONTENT_TOP + 3 * (cardH + 12));
+  }
 }
 
 function kpiExplanationsSlide(ctx: Ctx) {
   const { t } = ctx;
   const slide = frame(ctx, t("slide.kpiExplanations.title"));
-  const kpis = kpisToExplain(ctx.report);
+  const kpis = kpiExplanationPages(ctx.report)[ctx.part];
   if (kpis.length === 0) {
     emptyNote(slide, t("slide.kpiExplanations.none"));
     return;
   }
-  const cardW = (CONTENT_W - 12) / 2;
-  const cardH = (CONTENT_BOTTOM - CONTENT_TOP - 24) / 3;
-  kpis.forEach((kpi, i) => {
-    const x = PAD_X + (i % 2) * (cardW + 12);
-    const y = CONTENT_TOP + Math.floor(i / 2) * (cardH + 12);
-    box(ctx, slide, x, y, cardW, cardH);
-    text(slide, kpi.name.toUpperCase(), x + 16, y + 14, cardW - 32, 18, { bold: true, fontSize: pt(12), color: c(palette.muted) });
-    text(slide, kpi.explanation ?? "", x + 16, y + 40, cardW - 32, cardH - 54, { fontSize: pt(15), color: c("#334155") });
-  });
+  for (const { item: kpi, x, y, w, h } of grid(kpis, 2, kpiExplanationHeight)) {
+    const name = kpi.name.toUpperCase();
+    const nameH = textLines(name, 12, w - 32, { bold: true }) * 18;
+    box(ctx, slide, x, y, w, h);
+    text(slide, name, x + 16, y + 16, w - 32, nameH, { bold: true, fontSize: pt(12), color: c(palette.muted) });
+    text(slide, kpi.explanation ?? "", x + 16, y + 16 + nameH + 6, w - 32, h - nameH - 38, { fontSize: pt(15), color: c("#334155") });
+  }
 }
 
 function kpiSlide(ctx: Ctx) {
@@ -416,7 +444,7 @@ function kpiSlide(ctx: Ctx) {
   }
   const cardW = (CONTENT_W - 24) / 3;
   const cardH = (CONTENT_BOTTOM - CONTENT_TOP - 12) / 2;
-  report.kpis.slice(0, SLIDE_LIMITS.kpis).forEach((kpi, i) => {
+  kpiPages(report)[ctx.part].forEach((kpi, i) => {
     const x = PAD_X + (i % 3) * (cardW + 12);
     const y = CONTENT_TOP + Math.floor(i / 3) * (cardH + 12);
     const colors = trendColors(kpi);
@@ -475,13 +503,12 @@ function incidentsSlide(ctx: Ctx) {
     emptyNote(slide, t("slide.incidents.none"));
     return;
   }
-  const cardH = 150;
-  report.incidents.slice(0, SLIDE_LIMITS.incidents).forEach((incident, i) => {
-    const y = CONTENT_TOP + i * (cardH + 12);
+  for (const { item: incident, x, y, w, h } of grid(incidentPages(report)[ctx.part], 1, incidentHeight)) {
     const severity = incident.severity || "medium";
-    box(ctx, slide, PAD_X, y, CONTENT_W, cardH);
-    text(slide, incident.title, PAD_X + 16, y + 14, CONTENT_W - 180, 24, { bold: true, fontSize: pt(17), color: c(palette.text) });
-    badge(ctx, slide, t(`enum.${severity}`), PAD_X + CONTENT_W - 16, y + 14, levelColor[severity]);
+    const titleH = Math.max(textLines(incident.title, 17, w - 142, { bold: true }) * 25.5, 24);
+    box(ctx, slide, x, y, w, h);
+    text(slide, incident.title, x + 16, y + 14, w - 180, titleH, { bold: true, fontSize: pt(17), color: c(palette.text) });
+    badge(ctx, slide, t(`enum.${severity}`), x + w - 16, y + 14, levelColor[severity]);
     const lines = [
       [t("slide.incidents.businessImpact"), incident.businessImpact],
       [t("slide.incidents.outcome"), incident.outcome],
@@ -491,11 +518,12 @@ function incidentsSlide(ctx: Ctx) {
       { text: `${label} `, options: { bold: true, color: c("#334155") } },
       { text: value, options: { breakLine: true } },
     ]);
+    const bodyY = 16 + titleH + 8;
     slide.addText(runs, {
-      x: u(PAD_X + 16),
-      y: u(y + 46),
-      w: u(CONTENT_W - 32),
-      h: u(cardH - 56),
+      x: u(x + 16),
+      y: u(y + bodyY),
+      w: u(w - 32),
+      h: u(h - bodyY - 12),
       fontFace: FONT,
       fontSize: pt(14),
       color: c(palette.body),
@@ -503,8 +531,7 @@ function incidentsSlide(ctx: Ctx) {
       valign: "top",
       fit: "shrink",
     });
-  });
-  moreNote(ctx, slide, report.incidents.length - SLIDE_LIMITS.incidents, CONTENT_TOP + 3 * (cardH + 12));
+  }
 }
 
 function initiativesSlide(ctx: Ctx) {
@@ -514,54 +541,57 @@ function initiativesSlide(ctx: Ctx) {
     emptyNote(slide, t("slide.initiatives.none"));
     return;
   }
-  const cardW = (CONTENT_W - 12) / 2;
-  const cardH = 150;
-  const shown = report.initiatives.slice(0, SLIDE_LIMITS.initiatives);
-  shown.forEach((initiative, i) => {
-    const x = PAD_X + (i % 2) * (cardW + 12);
-    const y = CONTENT_TOP + Math.floor(i / 2) * (cardH + 12);
+  for (const { item: initiative, x, y, w, h } of grid(initiativePages(report)[ctx.part], 2, initiativeHeight)) {
     const color = statusColor[initiative.status];
-    box(ctx, slide, x, y, cardW, cardH);
-    text(slide, initiative.name, x + 14, y + 14, cardW - 170, 36, { bold: true, fontSize: pt(15), color: c(palette.text) });
-    badge(ctx, slide, t(`slide.status.${initiative.status}`), x + cardW - 14, y + 14, color);
-    const barW = cardW - 28 - 52;
-    slide.addShape(pptx.ShapeType.roundRect, { x: u(x + 14), y: u(y + 58), w: u(barW), h: u(6), fill: { color: c(palette.border) }, line: { color: c(palette.border), width: 0 }, rectRadius: 0.5 });
+    const nameH = Math.max(textLines(initiative.name, 15, w - 170, { bold: true }) * 20.625, 22);
+    box(ctx, slide, x, y, w, h);
+    text(slide, initiative.name, x + 14, y + 14, w - 170, nameH, { bold: true, fontSize: pt(15), color: c(palette.text) });
+    badge(ctx, slide, t(`slide.status.${initiative.status}`), x + w - 14, y + 14, color);
+    const barY = y + 14 + nameH + 8 + 7;
+    const barW = w - 28 - 52;
+    slide.addShape(pptx.ShapeType.roundRect, { x: u(x + 14), y: u(barY), w: u(barW), h: u(6), fill: { color: c(palette.border) }, line: { color: c(palette.border), width: 0 }, rectRadius: 0.5 });
     if (initiative.progress > 0) {
-      slide.addShape(pptx.ShapeType.roundRect, { x: u(x + 14), y: u(y + 58), w: u((barW * initiative.progress) / 100), h: u(6), fill: { color: c(color) }, line: { color: c(color), width: 0 }, rectRadius: 0.5 });
+      slide.addShape(pptx.ShapeType.roundRect, { x: u(x + 14), y: u(barY), w: u((barW * initiative.progress) / 100), h: u(6), fill: { color: c(color) }, line: { color: c(color), width: 0 }, rectRadius: 0.5 });
     }
-    text(slide, `${initiative.progress}%`, x + cardW - 60, y + 52, 46, 18, { bold: true, fontSize: pt(13), color: c(palette.body), align: "right" });
-    let noteY = y + 78;
+    text(slide, `${initiative.progress}%`, x + w - 60, barY - 6, 46, 18, { bold: true, fontSize: pt(13), color: c(palette.body), align: "right" });
+    let noteY = barY - 7 + 19.5 + 8;
     if (initiative.statusNote) {
-      text(slide, t("slide.initiatives.status", { text: initiative.statusNote }), x + 14, noteY, cardW - 28, 32, { fontSize: pt(12) });
-      noteY += 34;
+      const note = t("slide.initiatives.status", { text: initiative.statusNote });
+      const noteH = textLines(note, 12, w - 28) * 16.5;
+      text(slide, note, x + 14, noteY, w - 28, noteH, { fontSize: pt(12) });
+      noteY += noteH + 2;
     }
     if (initiative.blockers) {
-      text(slide, t("slide.initiatives.blockers", { text: initiative.blockers }), x + 14, noteY, cardW - 28, y + cardH - noteY - 8, { fontSize: pt(12), color: c(palette.blocker) });
+      text(slide, t("slide.initiatives.blockers", { text: initiative.blockers }), x + 14, noteY, w - 28, y + h - noteY - 8, { fontSize: pt(12), color: c(palette.blocker) });
     }
-  });
-  moreNote(ctx, slide, report.initiatives.length - shown.length, CONTENT_TOP + 3 * (cardH + 12));
+  }
 }
 
 function outlookSlide(ctx: Ctx) {
   const { report, t } = ctx;
   const slide = frame(ctx, t("slide.outlook.title"));
-  const risks = report.emergingRisks.filter((r) => r.description.trim()).slice(0, SLIDE_LIMITS.emergingRisks);
-  const boxH = risks.length ? 220 : CONTENT_BOTTOM - CONTENT_TOP;
-  if (report.outlook) {
-    box(ctx, slide, PAD_X, CONTENT_TOP, CONTENT_W, boxH);
-    text(slide, report.outlook, PAD_X + 16, CONTENT_TOP + 16, CONTENT_W - 32, boxH - 32, { fontSize: pt(18), lineSpacingMultiple: 1.3 });
-  } else {
-    emptyNote(slide, t("slide.outlook.none"));
+  const risks = outlookPages(report)[ctx.part];
+  let y = CONTENT_TOP;
+  if (ctx.part === 0) {
+    if (report.outlook) {
+      const boxH = risks.length ? outlookTextHeight(report) : CONTENT_BOTTOM - CONTENT_TOP;
+      box(ctx, slide, PAD_X, y, CONTENT_W, boxH);
+      text(slide, report.outlook, PAD_X + 16, y + 16, CONTENT_W - 32, boxH - 32, { fontSize: pt(18), lineSpacingMultiple: 1.3 });
+      y += boxH + 20;
+    } else {
+      emptyNote(slide, t("slide.outlook.none"));
+      y += 22.5 + 20;
+    }
   }
   if (risks.length) {
-    let y = CONTENT_TOP + boxH + 20;
     text(slide, t("slide.outlook.keyEmerging").toUpperCase(), PAD_X, y, CONTENT_W, 18, { bold: true, fontSize: pt(13), color: c(palette.muted) });
-    y += 28;
+    y += 31.5;
     for (const risk of risks) {
-      box(ctx, slide, PAD_X, y, CONTENT_W, 50);
-      text(slide, risk.description, PAD_X + 16, y + 12, CONTENT_W - 160, 26, { fontSize: pt(16), color: c("#334155"), valign: "middle" });
-      badge(ctx, slide, t(`enum.${risk.impact}`), PAD_X + CONTENT_W - 16, y + 14, levelColor[risk.impact]);
-      y += 58;
+      const h = emergingRiskHeight(risk);
+      box(ctx, slide, PAD_X, y, CONTENT_W, h);
+      text(slide, risk.description, PAD_X + 16, y + 10, CONTENT_W - 160, h - 20, { fontSize: pt(16), color: c("#334155"), valign: "middle" });
+      badge(ctx, slide, t(`enum.${risk.impact}`), PAD_X + CONTENT_W - 16, y + (h - 22) / 2, levelColor[risk.impact]);
+      y += h + 8;
     }
   }
 }
@@ -573,12 +603,13 @@ function decisionsSlide(ctx: Ctx) {
     emptyNote(slide, t("slide.decisions.none"));
     return;
   }
-  const cardH = 112;
-  const shown = report.decisionsRequired.slice(0, SLIDE_LIMITS.decisions);
-  shown.forEach((decision, i) => {
-    const y = CONTENT_TOP + i * (cardH + 10);
-    box(ctx, slide, PAD_X, y, CONTENT_W, cardH);
-    text(slide, String(i + 1), PAD_X + 16, y + 14, 28, 28, {
+  const pages = decisionPages(report);
+  // Numbering continues across the section's slides.
+  const first = pages.slice(0, ctx.part).reduce((sum, page) => sum + page.length, 0);
+  for (const { item: decision, index, x, y, w, h } of grid(pages[ctx.part], 1, decisionHeight)) {
+    const titleH = Math.max(textLines(decision.title, 18, w - 72, { bold: true }) * 27, 28);
+    box(ctx, slide, x, y, w, h);
+    text(slide, String(first + index + 1), x + 16, y + 14, 28, 28, {
       shape: pptx.ShapeType.roundRect,
       fill: { color: c(ctx.accent.fill) },
       color: c(ctx.accent.onFill),
@@ -587,7 +618,8 @@ function decisionsSlide(ctx: Ctx) {
       align: "center",
       valign: "middle",
     });
-    text(slide, decision.title, PAD_X + 56, y + 14, CONTENT_W - 72, 28, { bold: true, fontSize: pt(18), color: c(palette.text), valign: "middle" });
+    text(slide, decision.title, x + 56, y + 14, w - 72, titleH, { bold: true, fontSize: pt(18), color: c(palette.text), valign: "middle" });
+    const bodyY = 14 + titleH + 6;
     slide.addText(
       [
         { text: `${t("slide.decisions.rationale")} `, options: { bold: true, color: c("#334155") } },
@@ -595,10 +627,9 @@ function decisionsSlide(ctx: Ctx) {
         { text: `${t("slide.decisions.impact")} `, options: { bold: true, color: c("#334155") } },
         { text: decision.impact },
       ],
-      { x: u(PAD_X + 56), y: u(y + 48), w: u(CONTENT_W - 72), h: u(cardH - 56), fontFace: FONT, fontSize: pt(15), color: c(palette.body), margin: 0, valign: "top", fit: "shrink" },
+      { x: u(x + 56), y: u(y + bodyY), w: u(w - 72), h: u(h - bodyY - 12), fontFace: FONT, fontSize: pt(15), color: c(palette.body), margin: 0, valign: "top", fit: "shrink" },
     );
-  });
-  moreNote(ctx, slide, report.decisionsRequired.length - shown.length, CONTENT_TOP + SLIDE_LIMITS.decisions * (cardH + 10));
+  }
 }
 
 const BUILDERS: Record<SlideId, (ctx: Ctx) => void> = {
@@ -640,7 +671,7 @@ export async function buildPptx(
   pptx.company = "";
 
   const size = settings.logo ? await imageSize(settings.logo) : null;
-  const slides = visibleSlides(report);
+  const deck = deckPages(report);
   const ctx: Ctx = {
     pptx,
     report,
@@ -649,11 +680,15 @@ export async function buildPptx(
     accent: accentFor(settings.primaryColor),
     logo: settings.logo && size ? { data: settings.logo, ...size } : null,
     page: 0,
-    total: slides.length,
+    total: deck.length,
+    part: 0,
+    parts: 1,
   };
 
-  for (const [index, slide] of slides.entries()) {
+  for (const [index, { slide, page, pages }] of deck.entries()) {
     ctx.page = index + 1;
+    ctx.part = page;
+    ctx.parts = pages;
     BUILDERS[slide.id](ctx);
   }
 

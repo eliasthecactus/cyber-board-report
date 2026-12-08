@@ -8,11 +8,14 @@ import { ensureContrastOnWhite, readableOn } from "@/lib/color";
 export const SLIDE_WIDTH = 1280;
 export const SLIDE_HEIGHT = 720;
 
-/** How many items of a section fit on its slide. */
+/**
+ * The most items of a section on one slide. Top risks are a selection that
+ * stays on one slide; other sections continue on further slides, earlier when
+ * long texts fill a slide first (see pagination.ts).
+ */
 export const SLIDE_LIMITS = {
   risksWithMatrix: 4,
   risksWithoutMatrix: 6,
-  threats: 6,
   kpis: 6,
   incidents: 3,
   domainItems: 6,

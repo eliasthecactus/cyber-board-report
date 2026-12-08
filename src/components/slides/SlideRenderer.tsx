@@ -1,27 +1,27 @@
 import type { Report } from "@/types";
 import { useT } from "@/lib/i18n";
 import { SlidePageContext } from "./SlideFrame";
-import { visibleSlides } from "./slideRegistry";
+import { deckPages } from "./slideRegistry";
 
 interface SlideRendererProps {
   report: Report;
-  /** Index into the report's visible slides (see `visibleSlides`). */
+  /** Index into the report's deck (see `deckPages`). */
   slideIndex: number;
 }
 
 export default function SlideRenderer({ report, slideIndex }: SlideRendererProps) {
   const t = useT();
-  const slides = visibleSlides(report);
-  const slide = slides[slideIndex];
+  const deck = deckPages(report);
+  const entry = deck[slideIndex];
 
-  if (!slide) {
+  if (!entry) {
     return <div>{t("slide.notFound")}</div>;
   }
 
-  const Slide = slide.component;
+  const Slide = entry.slide.component;
   return (
-    <SlidePageContext.Provider value={{ page: slideIndex + 1, total: slides.length }}>
-      <Slide report={report} />
+    <SlidePageContext.Provider value={{ page: slideIndex + 1, total: deck.length, part: entry.page, parts: entry.pages }}>
+      <Slide report={report} page={entry.page} />
     </SlidePageContext.Provider>
   );
 }

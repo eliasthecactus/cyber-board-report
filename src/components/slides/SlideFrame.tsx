@@ -5,7 +5,13 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { SLIDE_HEIGHT, SLIDE_WIDTH, useAccent, type Accent } from "./slideConstants";
 
-export const SlidePageContext = createContext<{ page: number; total: number }>({
+export const SlidePageContext = createContext<{
+  page: number;
+  total: number;
+  /** Which of its section's slides this is, when the section takes `parts` > 1 slides. */
+  part?: number;
+  parts?: number;
+}>({
   page: 1,
   total: 1,
 });
@@ -66,6 +72,7 @@ export function SlideFrame({
   const { settings } = useSettings();
   const logo = settings.logo;
   const accent = useAccent();
+  const { part = 0, parts = 1 } = useContext(SlidePageContext);
 
   if (variant === "title") {
     return (
@@ -100,7 +107,14 @@ export function SlideFrame({
               <Icon size={20} />
             </span>
           )}
-          <h2 className="m-0 text-[30px] font-bold leading-tight text-slate-900">{title}</h2>
+          <h2 className="m-0 text-[30px] font-bold leading-tight text-slate-900">
+            {title}
+            {parts > 1 && (
+              <span className="ml-3 font-semibold tabular-nums text-slate-400">
+                {part + 1}/{parts}
+              </span>
+            )}
+          </h2>
         </div>
         <Logo logo={logo} />
       </header>

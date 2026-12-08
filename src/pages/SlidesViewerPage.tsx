@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Edit2, LayoutDashboard, Loader2, Play, X } from "lucide-react";
 import SlideRenderer from "@/components/slides/SlideRenderer";
 import { SlideStage } from "@/components/slides/SlideStage";
-import { visibleSlides } from "@/components/slides/slideRegistry";
+import { deckPages } from "@/components/slides/slideRegistry";
 import ExportDialog from "@/components/export/ExportDialog";
 import { ExportProgress } from "@/components/export/ExportProgress";
 import { useReportExport } from "@/components/export/useReportExport";
@@ -29,7 +29,7 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
   const handleExportError = useCallback((error: unknown) => setMessage(describeError(t, error)), [t]);
   const exporter = useReportExport(handleExportError);
 
-  const totalSlides = report ? visibleSlides(report).length : 0;
+  const totalSlides = report ? deckPages(report).length : 0;
 
   useEffect(() => {
     let cancelled = false;

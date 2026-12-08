@@ -587,8 +587,6 @@ export const en = {
   "slidesView.exitPresentation": "Exit presentation",
   "slidesView.goTo": "Go to slide {number}",
   "slidesView.navigation": "Slides",
-  "slide.more.one": "+1 more (not shown)",
-  "slide.more.other": "+{count} more (not shown)",
   "editor.slideCapacity": "The slide shows {max} of {total} items. The rest are kept in the report but left off the slide.",
   "editor.importSectionDialogTitle": "Import section",
   "editor.importSectionAction": "Replace section",

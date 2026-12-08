@@ -1,25 +1,48 @@
-import type { Report } from "@/types";
+import type { Initiative, Report } from "@/types";
 import { Target } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
+import { CONTENT_HEIGHT, CONTENT_WIDTH, paginate, textLines } from "../pagination";
 import { palette, statusColor } from "../palette";
 
 interface InitiativesSlideProps {
   report: Report;
+  page: number;
 }
 
-export default function InitiativesSlide({ report }: InitiativesSlideProps) {
+/** Width of a card in the two-column grid. */
+const CARD_WIDTH = (CONTENT_WIDTH - 12) / 2;
+
+/** Estimated height of an initiative card in px. */
+export function initiativeHeight(initiative: Initiative): number {
+  const width = CARD_WIDTH - 28;
+  const name = Math.max(textLines(initiative.name, 15, width - 142, { bold: true }) * 20.625, 21);
+  const note = textLines(initiative.statusNote ? `Status: ${initiative.statusNote}` : "", 12, width) * 16.5;
+  const blockers = initiative.blockers ? 2 + textLines(`Blockers: ${initiative.blockers}`, 12, width) * 16.5 : 0;
+  return 28 + name + 8 + 19.5 + 8 + note + blockers;
+}
+
+/** The initiatives on each of the section's slides. */
+export function initiativePages(report: Report): Initiative[][] {
+  return paginate(report.initiatives, initiativeHeight, {
+    height: CONTENT_HEIGHT,
+    gap: 12,
+    columns: 2,
+    max: SLIDE_LIMITS.initiatives,
+  });
+}
+
+export default function InitiativesSlide({ report, page }: InitiativesSlideProps) {
   const t = useT();
-  const initiatives = report.initiatives.slice(0, SLIDE_LIMITS.initiatives);
-  const remaining = report.initiatives.length - initiatives.length;
+  const initiatives = initiativePages(report)[page] ?? [];
 
   return (
     <SlideFrame report={report} title={t("slide.initiatives.title")} icon={Target}>
       {report.initiatives.length === 0 ? (
         <p className="text-[15px] italic text-slate-400">{t("slide.initiatives.none")}</p>
       ) : (
-        <div className="flex h-full flex-col justify-center gap-3">
+        <div className="flex h-full flex-col justify-center">
           <div className="grid grid-cols-2 gap-3">
             {initiatives.map((init) => {
               const color = statusColor[init.status];
@@ -61,11 +84,6 @@ export default function InitiativesSlide({ report }: InitiativesSlideProps) {
               );
             })}
           </div>
-          {remaining > 0 && (
-            <p className="m-0 text-[14px] italic text-slate-400">
-              {t("slide.more", { count: remaining })}
-            </p>
-          )}
         </div>
       )}
     </SlideFrame>

@@ -1,18 +1,17 @@
-import type { Report } from "@/types";
 import { Workflow } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import DomainSlide from "./DomainSlide";
-import { SLIDE_LIMITS } from "../slideConstants";
+import type { SlideProps } from "../slideRegistry";
 
-export default function ProcessSlide({ report }: { report: Report }) {
+export default function ProcessSlide({ report, page }: SlideProps) {
   const t = useT();
   return (
     <DomainSlide
       report={report}
+      page={page}
       items={report.processItems}
       title={t("slide.process.title")}
       icon={Workflow}
-      max={SLIDE_LIMITS.domainItems}
       emptyKey="slide.domain.none"
     />
   );
