@@ -1,5 +1,5 @@
 import type PptxGenJS from "pptxgenjs";
-import type { AppLanguage, AppSettings, DomainItem, DomainTrend, Report } from "@/types";
+import type { AppLanguage, AppSettings, DomainItem, DomainTrend, Level, Report } from "@/types";
 import { formatDate, type TFunction } from "@/lib/i18n";
 import { accentFor, SLIDE_HEIGHT, SLIDE_LIMITS, SLIDE_WIDTH, type Accent } from "@/components/slides/slideConstants";
 import { visibleSlides, type SlideId } from "@/components/slides/slideRegistry";
@@ -42,7 +42,7 @@ interface Ctx {
   total: number;
 }
 
-function text(slide: Slide, value: string, x: number, y: number, w: number, h: number, opts: TextOpts = {}) {
+function text(slide: Slide, value: string | PptxGenJS.TextProps[], x: number, y: number, w: number, h: number, opts: TextOpts = {}) {
   slide.addText(value, {
     x: u(x),
     y: u(y),
@@ -277,32 +277,56 @@ function topRisksSlide(ctx: Ctx) {
   });
 
   const top = CONTENT_TOP + 92;
+  const listTop = top + 26;
   const listW = report.showRiskMatrix ? CONTENT_W * 0.56 : CONTENT_W;
   const columns = report.showRiskMatrix ? 1 : 2;
-  const cardW = (listW - (columns - 1) * 8) / columns;
+  const shownRisks = risksForSlide(report);
+  const rows = Math.ceil(shownRisks.length / columns);
+  const gap = 12;
+  // Like the HTML slide, the cards share the full height down to the footer.
+  const cardW = (listW - (columns - 1) * gap) / columns;
+  const cardH = (CONTENT_BOTTOM - listTop - (rows - 1) * gap) / rows;
   text(slide, t("slide.risks.highPriority").toUpperCase(), PAD_X, top, listW, 18, { bold: true, fontSize: pt(13), color: c(palette.faint) });
-  risksForSlide(report).forEach((risk, i) => {
-    const x = PAD_X + (i % columns) * (cardW + 8);
-    const y = top + 26 + Math.floor(i / columns) * 76;
-    box(ctx, slide, x, y, cardW, 68);
+  shownRisks.forEach((risk, i) => {
+    const x = PAD_X + (i % columns) * (cardW + gap);
+    const y = listTop + Math.floor(i / columns) * (cardH + gap);
+    box(ctx, slide, x, y, cardW, cardH);
     const arrow = risk.trend === "worsening" ? "↑" : risk.trend === "improving" ? "↓" : "–";
-    text(slide, risk.name, x + 12, y + 10, cardW - 44, 20, { bold: true, fontSize: pt(15), color: c(palette.text) });
-    text(slide, arrow, x + cardW - 28, y + 8, 16, 20, { bold: true, fontSize: pt(16), color: c(riskTrendColor[risk.trend]) });
-    if (risk.description) {
-      text(slide, risk.description, x + 12, y + 32, cardW - 24, 30, { fontSize: pt(13), color: c(palette.muted) });
+    text(slide, risk.name, x + 16, y + 12, cardW - 52, 22, { bold: true, fontSize: pt(16), color: c(palette.text) });
+    text(slide, arrow, x + cardW - 32, y + 10, 16, 22, { bold: true, fontSize: pt(18), color: c(riskTrendColor[risk.trend]) });
+    let descriptionTop = 42;
+    // Like the HTML slide: likelihood and impact only while the cards have room for the description.
+    if (rows <= 2) {
+      const level = (label: string, value: Level): PptxGenJS.TextProps[] => [
+        { text: `${label} `.toUpperCase() },
+        { text: `${t(`enum.${value}`)}    `.toUpperCase(), options: { color: c(levelColor[value]) } },
+      ];
+      text(slide, [...level(t("ed.risks.likelihood"), risk.likelihood), ...level(t("ed.risks.impact"), risk.businessImpact)], x + 16, y + 36, cardW - 32, 16, {
+        bold: true,
+        fontSize: pt(11),
+        color: c(palette.faint),
+      });
+      descriptionTop = 60;
+    }
+    const descriptionH = cardH - descriptionTop - 12;
+    if (risk.description && descriptionH >= 21) {
+      text(slide, risk.description, x + 16, y + descriptionTop, cardW - 32, descriptionH, { fontSize: pt(14), color: c(palette.body), lineSpacing: pt(21) });
     }
   });
 
   if (report.showRiskMatrix) {
     const mx = PAD_X + listW + 20;
     const mw = CONTENT_W - listW - 20;
+    const headerH = 24;
+    const axisH = 26;
+    const cellH = (CONTENT_BOTTOM - listTop - headerH - axisH) / 4;
     text(slide, t("slide.risks.distribution").toUpperCase(), mx, top, mw, 18, { bold: true, fontSize: pt(13), color: c(palette.faint) });
     const headers = [t("slide.risks.mLow"), t("slide.risks.mMed"), t("slide.risks.mHigh"), t("slide.risks.mCrit")];
     const headerCell = (value: string): PptxGenJS.TableCell => ({
       text: value.toUpperCase(),
       options: { bold: true, color: c(palette.faint), fontSize: pt(11), align: "center", valign: "middle" },
     });
-    const rows: PptxGenJS.TableRow[] = [
+    const tableRows: PptxGenJS.TableRow[] = [
       [headerCell(""), ...headers.map(headerCell)],
       ...LEVELS.map((likelihood, row) => [
         headerCell(headers[row].charAt(0)),
@@ -311,22 +335,22 @@ function topRisksSlide(ctx: Ctx) {
           const tone = matrixCell[matrixTone(likelihood, impact)];
           return {
             text: count ? String(count) : "",
-            options: { fill: { color: c(tone.bg) }, color: c(tone.fg), bold: true, fontSize: pt(14), align: "center", valign: "middle" },
+            options: { fill: { color: c(tone.bg) }, color: c(tone.fg), bold: true, fontSize: pt(18), align: "center", valign: "middle" },
           };
         }),
       ]),
     ];
-    slide.addTable(rows, {
+    slide.addTable(tableRows, {
       x: u(mx),
-      y: u(top + 26),
+      y: u(listTop),
       w: u(mw),
       colW: [u(mw * 0.12), ...Array(4).fill(u(mw * 0.22))],
-      rowH: [u(24), ...Array(4).fill(u(50))],
+      rowH: [u(headerH), ...Array(4).fill(u(cellH))],
       fontFace: FONT,
       border: { type: "solid", color: "FFFFFF", pt: 2 },
       margin: 0,
     });
-    text(slide, `${t("ed.risks.likelihood")} ↓   ·   ${t("ed.risks.impact")} →`.toUpperCase(), mx, top + 256, mw, 18, {
+    text(slide, `${t("ed.risks.likelihood")} ↓   ·   ${t("ed.risks.impact")} →`.toUpperCase(), mx, CONTENT_BOTTOM - 18, mw, 18, {
       bold: true,
       fontSize: pt(11),
       color: c(palette.faint),
