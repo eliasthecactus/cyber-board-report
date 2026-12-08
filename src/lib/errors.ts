@@ -1,4 +1,4 @@
-import { AiError } from "@/lib/openrouter";
+import { AiError } from "@/lib/ai";
 import { StorageError } from "@/lib/storage";
 import type { MessageKey, TFunction } from "@/lib/i18n";
 
@@ -16,7 +16,7 @@ export function describeError(t: TFunction, error: unknown, fallback: MessageKey
     return t(error.key);
   }
   if (error instanceof AiError) {
-    return error.code === "http" ? t("error.ai.http", { detail: error.detail }) : t(`error.ai.${error.code}`);
+    return t(`error.ai.${error.code}`, { provider: error.provider || "AI", detail: error.detail }).trim();
   }
   if (error instanceof StorageError) {
     return t(`error.storage.${error.code}`);

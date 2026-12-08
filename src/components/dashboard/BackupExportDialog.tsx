@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AI_PROVIDERS, AI_PROVIDER_IDS, providerInfo, providerModel } from "@/lib/aiProviders";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { backupFilename, downloadJson } from "@/lib/files";
@@ -53,14 +54,14 @@ export function BackupExportDialog({ reportCount, displayName, onClose, onError 
         {
           key: "ai",
           label: t("backup.ai"),
-          hint: settings.openRouterModel,
-          available: Boolean(settings.openRouterModel || settings.redactionRules.length),
+          hint: `${providerInfo(settings).label}: ${providerModel(settings)}`,
+          available: Boolean(providerModel(settings) || settings.redactionRules.length),
         },
         {
           key: "apiKey",
           label: t("backup.apiKey"),
           hint: t("backup.apiKeyHint"),
-          available: Boolean(settings.openRouterApiKey.trim()),
+          available: AI_PROVIDER_IDS.some((id) => Boolean(settings[AI_PROVIDERS[id].keyField].trim())),
           detail: <RowWarning>{t("backup.apiKeyWarning")}</RowWarning>,
         },
         {

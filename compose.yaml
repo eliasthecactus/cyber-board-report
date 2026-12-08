@@ -6,6 +6,10 @@ services:
     ports:
       - "8080:8080"
     restart: unless-stopped
+    environment:
+      # Extra origins for AI requests, e.g. a LiteLLM proxy:
+      # AI_CONNECT_SRC: "https://litellm.example.com http://localhost:4000"
+      AI_CONNECT_SRC: ""
     # The container only serves static files, so lock it down.
     read_only: true
     tmpfs:
