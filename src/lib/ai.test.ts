@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RedactionRule } from "@/types";
 import { defaultSettings } from "./settingsDefaults";
-import { activeRules, applyRedaction, buildAssistMessages, duplicatePlaceholders, restoreRedaction } from "./openrouter";
+import { activeRules, applyRedaction, buildAssistMessages, duplicatePlaceholders, restoreRedaction } from "./ai";
 
 const rule = (keyword: string, placeholder = "", id = keyword): RedactionRule => ({ id, keyword, placeholder });
 

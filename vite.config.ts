@@ -4,10 +4,13 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { parseConnectSrc } from "./src/lib/connectSrc";
 
 /**
- * Content-Security-Policy for the built app. The only network destination is
- * OpenRouter (AI assist); everything else is same-origin. Inline styles are
+ * Content-Security-Policy for the built app. The only network destinations are
+ * the AI providers (see src/lib/aiProviders.ts); everything else is
+ * same-origin. Azure resources have their own subdomain, hence the wildcards.
+ * AI_CONNECT_SRC adds hosts such as a LiteLLM proxy (see README). Inline styles are
  * needed by Recharts and the PDF renderer. Delivered as a <meta> tag so it
  * also protects static hosts that can't set headers (GitHub Pages); nginx
  * sends the same policy as a header plus frame-ancestors.
@@ -19,7 +22,10 @@ export const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://openrouter.ai",
+  [
+    "connect-src 'self' https://openrouter.ai https://api.openai.com https://api.anthropic.com https://*.openai.azure.com https://*.services.ai.azure.com https://*.cognitiveservices.azure.com",
+    ...parseConnectSrc(process.env.AI_CONNECT_SRC),
+  ].join(" "),
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -43,10 +49,15 @@ function channelTitle(): Plugin {
   };
 }
 
+/**
+ * The Docker image builds with CSP_META=off: nginx sends the policy as a
+ * header there, filled in at container start, and a baked-in <meta> policy
+ * would block the hosts added at runtime (both policies apply).
+ */
 function contentSecurityPolicy(): Plugin {
   return {
     name: "content-security-policy",
-    apply: "build",
+    apply: (_config, { command }) => command === "build" && process.env.CSP_META !== "off",
     transformIndexHtml: () => [
       {
         tag: "meta",
