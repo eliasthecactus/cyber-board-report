@@ -39,8 +39,23 @@ AI help is **off** until you pick a provider and add its API key under **Setting
 | [OpenAI](https://platform.openai.com) | API key, model | `gpt-5-mini` |
 | [Claude (Anthropic)](https://platform.claude.com) | API key, model | `claude-opus-5-5` |
 | Azure AI Foundry / Azure OpenAI | Resource endpoint, API key, deployment name | none |
+| LiteLLM / OpenAI-compatible | Base URL, model, API key (optional) | none |
 
 Each provider keeps its own key and model, so switching back and forth doesn't lose anything. For Azure, paste the resource endpoint (`https://<resource>.openai.azure.com` or `https://<resource>.services.ai.azure.com`); the app calls the v1 chat completions API there with the deployment name as the model. A full `.../chat/completions` URL also works. With Claude Opus 5.5, Opus 5, Sonnet 5.5 and the Fable models, a declined request is automatically retried on a fallback model.
+
+**OpenRouter provider routing** (Settings, under the model) decides which hosting providers OpenRouter may use: preferred providers in order, providers to never use, whether to fall back to others, only providers that don't train on prompts, only zero data retention endpoints, and price, throughput or latency as tie-breaker. To pin a model to one host, enter that host as the only preferred provider and turn fallbacks off. The names are the provider slugs from the model's page on openrouter.ai.
+
+**LiteLLM and other OpenAI-compatible servers** (vLLM, Ollama, LM Studio, an internal gateway) work through the "LiteLLM / OpenAI-compatible" provider. Enter the server root (`https://litellm.example.com`), its `/v1` URL or the full `/chat/completions` URL. The server has to allow requests from the app's origin (CORS); the LiteLLM proxy does by default.
+
+### Allowing more AI hosts (`AI_CONNECT_SRC`)
+
+The app's Content-Security-Policy only lets it talk to the built-in providers. To reach your own server, add its origin to `AI_CONNECT_SRC` (space or comma separated, e.g. `https://litellm.example.com http://localhost:4000`; `https://*.corp.example` also works). Only origins are accepted, no paths.
+
+- **Docker:** set it as an environment variable; it is applied when the container starts (see `compose.yaml`). An invalid value stops the container with an error.
+- **GitHub Pages:** set a repository variable `AI_CONNECT_SRC`; the next deployment includes it.
+- **Any other static host:** set it when building, e.g. `AI_CONNECT_SRC="https://litellm.example.com" npm run build`.
+
+If a request is blocked by the policy, the app says so and names the missing origin.
 
 When you use an AI action (Fill, Rephrase, Summarize, Extend), the app sends the field text **and the rest of the report** (as context) straight from your browser to the provider you selected (with OpenRouter, also to the model's provider). Nothing is sent otherwise.
 
@@ -77,14 +92,15 @@ The app uses hash routes and relative asset paths, so it works on any static hos
 docker compose up --build
 # or
 docker build -t cyber-board-report:local .
-docker run --rm -p 8080:8080 --read-only --tmpfs /tmp --tmpfs /var/cache/nginx cyber-board-report:local
+docker run --rm -p 8080:8080 --read-only --tmpfs /tmp --tmpfs /var/cache/nginx \
+  -e AI_CONNECT_SRC="https://litellm.example.com" cyber-board-report:local
 ```
 
-Open http://127.0.0.1:8080. The image serves the static build with unprivileged nginx on port 8080. It sends a strict Content-Security-Policy, other security headers and gzip. Compose runs the container read-only with all capabilities dropped. The container stores no application data.
+Open http://127.0.0.1:8080. The image serves the static build with unprivileged nginx on port 8080. It sends a strict Content-Security-Policy (as a header; extra AI hosts via `AI_CONNECT_SRC`, see above), other security headers and gzip. Compose runs the container read-only with all capabilities dropped. The container stores no application data.
 
 ## Data backup
 
-**Backup** (dashboard or settings) downloads a JSON snapshot. You choose what to include: reports, display name, logo, colour, AI model and redaction rules, the API key (off by default), and language.
+**Backup** (dashboard or settings) downloads a JSON snapshot. You choose what to include: reports, display name, logo, colour, AI settings (provider, models, endpoints, routing) and redaction rules, the API keys (off by default), and language.
 
 **Import** on the dashboard restores a snapshot or a single exported report. You choose what to restore. If an imported report ID already exists, the import gets a new ID instead of overwriting.
 
@@ -93,7 +109,7 @@ The file format and schema versioning are documented in [docs/data-model.md](doc
 ## Security notes
 
 - The app is designed for local use and local browser storage. It has no server-side access control, central backups, audit logs or collaboration permissions.
-- The built `index.html` carries a Content-Security-Policy that only allows same-origin resources plus the AI providers (`https://openrouter.ai`, `https://api.openai.com`, `https://api.anthropic.com` and Azure's `*.openai.azure.com`, `*.services.ai.azure.com`, `*.cognitiveservices.azure.com`) for AI requests. The nginx image sends the same policy as a header, plus `frame-ancestors 'none'`. Keep `CONTENT_SECURITY_POLICY` in `vite.config.ts` and `nginx.conf` in sync.
+- The built `index.html` carries a Content-Security-Policy that only allows same-origin resources plus the AI providers (`https://openrouter.ai`, `https://api.openai.com`, `https://api.anthropic.com` and Azure's `*.openai.azure.com`, `*.services.ai.azure.com`, `*.cognitiveservices.azure.com`) and any origins in `AI_CONNECT_SRC` for AI requests. The Docker image sends the policy as a header only (filled in at start), plus `frame-ancestors 'none'`. Keep `CONTENT_SECURITY_POLICY` in `vite.config.ts` and `nginx.conf` in sync.
 - Imported data is validated field by field. Logos must be image data URLs, so an imported file can't make the app load remote resources.
 - Treat exported JSON, PDF and PPTX files as sensitive board material.
 
@@ -170,7 +186,8 @@ src/
 │   ├── brief*.ts           # Board brief: templates, grid logic, computed figures
 │   ├── useAutosave.ts      # Debounced autosave that never drops edits
 │   ├── ai.ts               # AI prompts and redaction
-│   ├── aiProviders.ts      # AI providers (OpenRouter, OpenAI, Claude, Azure) and requests
+│   ├── aiProviders.ts      # AI providers (OpenRouter, OpenAI, Claude, Azure, LiteLLM) and requests
+│   ├── connectSrc.ts       # AI_CONNECT_SRC parsing for the CSP
 │   ├── exportPdf.ts        # Image PDF export
 │   ├── exportPptx.ts       # PowerPoint export
 │   ├── i18n/               # Typed en/de dictionaries

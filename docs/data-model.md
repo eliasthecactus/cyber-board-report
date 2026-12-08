@@ -89,9 +89,13 @@ grid and a block that overlaps an earlier one is dropped.
   "reports": [ /* Report[] */ ],
   "settings": {
     "language": "en",         // "en" | "de"
-    "aiProvider": "openrouter", // "openrouter" | "openai" | "anthropic" | "azure"
+    "aiProvider": "openrouter", // "openrouter" | "openai" | "anthropic" | "azure" | "custom"
     "openRouterApiKey": "",   // all *ApiKey fields are empty unless explicitly included on export
     "openRouterModel": "…",
+    "openRouterRouting": {    // OpenRouter provider routing; lists are comma separated slugs
+      "order": "deepinfra", "ignore": "", "allowFallbacks": false,
+      "denyDataCollection": false, "zdr": false, "sort": ""  // "" | "price" | "throughput" | "latency"
+    },
     "openAiApiKey": "",
     "openAiModel": "…",
     "anthropicApiKey": "",
@@ -99,6 +103,9 @@ grid and a block that overlaps an earlier one is dropped.
     "azureApiKey": "",
     "azureEndpoint": "https://…openai.azure.com",
     "azureModel": "…",        // Azure deployment name
+    "customBaseUrl": "https://litellm.example.com", // LiteLLM / OpenAI-compatible server
+    "customApiKey": "",
+    "customModel": "…",
     "redactionRules": [{ "id": "…", "keyword": "Acme", "placeholder": "[COMPANY]" }],
     "logo": "data:image/png;base64,…", // only image data URLs are accepted
     "primaryColor": "#1e3a5f",

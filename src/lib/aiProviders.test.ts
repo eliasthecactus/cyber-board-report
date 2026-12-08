@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, normalizeSettings } from "./settingsDefaults";
-import { AiError, aiConfigured, azureChatUrl, sendChat, type ChatMessage } from "./aiProviders";
+import {
+  AiError,
+  aiConfigured,
+  azureChatUrl,
+  customChatUrl,
+  defaultOpenRouterRouting,
+  openRouterProviderPreferences,
+  sendChat,
+  type ChatMessage,
+} from "./aiProviders";
 import type { AppSettings } from "@/types";
 
 const anthropicCreate = vi.fn();
@@ -73,12 +82,61 @@ describe("azureChatUrl", () => {
   });
 });
 
+describe("customChatUrl", () => {
+  it("finds the chat completions URL of an OpenAI-compatible server", () => {
+    expect(customChatUrl("https://litellm.example.com")).toBe("https://litellm.example.com/v1/chat/completions");
+    expect(customChatUrl("http://localhost:4000/")).toBe("http://localhost:4000/v1/chat/completions");
+    expect(customChatUrl("https://gw.example.com/litellm/v1/")).toBe("https://gw.example.com/litellm/v1/chat/completions");
+    expect(customChatUrl("https://gw.example.com/chat/completions")).toBe("https://gw.example.com/chat/completions");
+  });
+
+  it("rejects other schemes", () => {
+    expect(() => customChatUrl("ftp://x.example.com")).toThrow(AiError);
+    expect(() => customChatUrl("litellm")).toThrow(AiError);
+  });
+});
+
+describe("openRouterProviderPreferences", () => {
+  it("leaves the default routing out of the request", () => {
+    expect(openRouterProviderPreferences(defaultOpenRouterRouting())).toBeUndefined();
+  });
+
+  it("pins a model to chosen providers", () => {
+    expect(
+      openRouterProviderPreferences({
+        ...defaultOpenRouterRouting(),
+        order: "deepinfra, Together ,",
+        ignore: "novita",
+        allowFallbacks: false,
+        denyDataCollection: true,
+        zdr: true,
+        sort: "price",
+      }),
+    ).toEqual({
+      order: ["deepinfra", "Together"],
+      ignore: ["novita"],
+      allow_fallbacks: false,
+      data_collection: "deny",
+      zdr: true,
+      sort: "price",
+    });
+  });
+});
+
 describe("normalizeSettings", () => {
   it("defaults older settings to OpenRouter and keeps their key", () => {
     const result = normalizeSettings({ openRouterApiKey: "sk-or-1", openRouterModel: "a/b" });
     expect(result.aiProvider).toBe("openrouter");
     expect(result.openRouterApiKey).toBe("sk-or-1");
     expect(result.anthropicModel).toBe("claude-opus-5-5");
+    expect(result.openRouterRouting).toEqual(defaultOpenRouterRouting());
+  });
+
+  it("cleans up stored routing", () => {
+    const result = normalizeSettings({
+      openRouterRouting: { order: "deepinfra", sort: "fastest", allowFallbacks: "no" } as never,
+    });
+    expect(result.openRouterRouting).toMatchObject({ order: "deepinfra", sort: "", allowFallbacks: true });
   });
 
   it("drops an unknown provider", () => {
@@ -96,6 +154,13 @@ describe("aiConfigured", () => {
     ).toBe(true);
     expect(aiConfigured(settings({ aiProvider: "openai", openRouterApiKey: "k" }))).toBe(false);
   });
+
+  it("needs no key for a custom endpoint", () => {
+    expect(aiConfigured(settings({ aiProvider: "custom", customBaseUrl: "http://localhost:4000" }))).toBe(false);
+    expect(
+      aiConfigured(settings({ aiProvider: "custom", customBaseUrl: "http://localhost:4000", customModel: "gpt-local" })),
+    ).toBe(true);
+  });
 });
 
 describe("sendChat", () => {
@@ -108,6 +173,62 @@ describe("sendChat", () => {
     expect(request.url).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(request.headers.Authorization).toBe("Bearer sk-or");
     expect(request.body.model).toBe("openai/gpt-4o-mini");
+  });
+
+  it("adds OpenRouter routing when it is set", async () => {
+    const fetchMock = mockFetch(reply);
+    await sendChat(
+      settings({
+        openRouterApiKey: "sk-or",
+        openRouterModel: "deepseek/some-model",
+        openRouterRouting: { ...defaultOpenRouterRouting(), order: "deepinfra", allowFallbacks: false },
+      }),
+      messages,
+    );
+    expect(lastRequest(fetchMock).body.provider).toEqual({ order: ["deepinfra"], allow_fallbacks: false });
+  });
+
+  it("sends custom endpoint requests with an optional key", async () => {
+    const fetchMock = mockFetch(reply);
+    await sendChat(
+      settings({ aiProvider: "custom", customBaseUrl: "https://litellm.example.com", customModel: "board-writer" }),
+      messages,
+    );
+    let request = lastRequest(fetchMock);
+    expect(request.url).toBe("https://litellm.example.com/v1/chat/completions");
+    expect(request.headers.Authorization).toBeUndefined();
+    expect(request.body).toEqual({ model: "board-writer", messages });
+
+    fetchMock.mockClear();
+    await sendChat(
+      settings({
+        aiProvider: "custom",
+        customBaseUrl: "https://litellm.example.com",
+        customModel: "board-writer",
+        customApiKey: "sk-litellm",
+      }),
+      messages,
+    );
+    request = lastRequest(fetchMock);
+    expect(request.headers.Authorization).toBe("Bearer sk-litellm");
+  });
+
+  it("names the origin when the security policy blocks a request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        const event = new Event("securitypolicyviolation") as Event & { blockedURI: string };
+        event.blockedURI = "https://litellm.example.com/v1/chat/completions";
+        document.dispatchEvent(event);
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await expect(
+      sendChat(
+        settings({ aiProvider: "custom", customBaseUrl: "https://litellm.example.com", customModel: "m" }),
+        messages,
+      ),
+    ).rejects.toMatchObject({ code: "blocked", detail: "https://litellm.example.com", provider: "LiteLLM / OpenAI-compatible" });
   });
 
   it("sends OpenAI requests without a temperature", async () => {

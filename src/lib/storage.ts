@@ -1,8 +1,8 @@
 import type { AppSettings, Report } from "@/types";
 import { createId, normalizeReport, reportSortValue } from "@/lib/reportFactory";
-import { normalizeSettings } from "@/lib/settingsDefaults";
+import { normalizeRouting, normalizeSettings } from "@/lib/settingsDefaults";
 import { IS_DEV_CHANNEL } from "@/lib/channel";
-import { AI_PROVIDERS, AI_PROVIDER_IDS, isAiProvider } from "@/lib/aiProviders";
+import { AI_PROVIDERS, AI_PROVIDER_IDS, defaultOpenRouterRouting, isAiProvider } from "@/lib/aiProviders";
 
 // Dev and prod share an origin on GitHub Pages, so dev gets its own database.
 const DB_NAME = IS_DEV_CHANNEL ? "cyber-board-reports-local-dev" : "cyber-board-reports-local";
@@ -99,7 +99,11 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 /** Settings fields holding API keys. */
 const API_KEY_FIELDS = AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id].keyField);
 /** Settings fields that pick and configure the AI model, without keys. */
-const AI_CONFIG_FIELDS = [...AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id].modelField), "azureEndpoint"] as const;
+const AI_CONFIG_FIELDS = [
+  ...AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id].modelField),
+  "azureEndpoint",
+  "customBaseUrl",
+] as const;
 
 function nonBlank(value: unknown): value is string {
   return typeof value === "string" && Boolean(value.trim());
@@ -390,6 +394,7 @@ export async function exportSnapshot(
       ...Object.fromEntries(API_KEY_FIELDS.map((field) => [field, selection.apiKey ? fullSettings[field] : ""])),
       ...Object.fromEntries(AI_CONFIG_FIELDS.map((field) => [field, selection.ai ? fullSettings[field] : ""])),
       aiProvider: fullSettings.aiProvider,
+      openRouterRouting: selection.ai ? fullSettings.openRouterRouting : defaultOpenRouterRouting(),
       redactionRules: selection.ai ? fullSettings.redactionRules : [],
       logo: selection.logo ? fullSettings.logo : "",
       primaryColor: selection.primaryColor ? fullSettings.primaryColor : "",
@@ -547,6 +552,9 @@ export async function importSnapshotPayload(
       }
       if (isAiProvider(incoming.aiProvider)) {
         patch.aiProvider = incoming.aiProvider;
+      }
+      if (incoming.openRouterRouting && typeof incoming.openRouterRouting === "object") {
+        patch.openRouterRouting = normalizeRouting(incoming.openRouterRouting);
       }
       if (Array.isArray(incoming.redactionRules)) {
         patch.redactionRules = incoming.redactionRules;

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Sourced by the nginx entrypoint before it fills in the config templates.
+# Refuses to start when AI_CONNECT_SRC holds anything but origins, so the
+# value can't add other directives to the Content-Security-Policy.
+# Keep the pattern in sync with src/lib/connectSrc.ts.
+
+for ai_source in $(printf '%s' "${AI_CONNECT_SRC:-}" | tr ',' ' '); do
+  if ! printf '%s\n' "$ai_source" | grep -Eiq '^(https?|wss?)://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:([0-9]{1,5}|\*))?$'; then
+    echo "15-check-ai-connect-src: AI_CONNECT_SRC: \"$ai_source\" is not an origin such as https://litellm.example.com" >&2
+    exit 1
+  fi
+done
+unset ai_source
+
+# Commas are allowed as separators; the policy needs spaces.
+AI_CONNECT_SRC=$(printf '%s' "${AI_CONNECT_SRC:-}" | tr ',' ' ')
+export AI_CONNECT_SRC

@@ -14,8 +14,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import type { AiProvider, AppLanguage, RedactionRule } from "@/types";
-import { AI_PROVIDERS, AI_PROVIDER_IDS, aiConfigured } from "@/lib/aiProviders";
+import type { AiProvider, AppLanguage, OpenRouterRouting, RedactionRule } from "@/types";
+import { AI_PROVIDERS, AI_PROVIDER_IDS, aiConfigured, openRouterProviderPreferences } from "@/lib/aiProviders";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/settingsDefaults";
 import { navigateTo } from "@/lib/navigation";
 import { createId } from "@/lib/reportFactory";
@@ -42,6 +42,7 @@ const MODEL_HINTS: Record<AiProvider, MessageKey> = {
   openai: "settings.modelHint.openai",
   anthropic: "settings.modelHint.anthropic",
   azure: "settings.deploymentHint",
+  custom: "settings.modelHint.custom",
 };
 
 export default function ProfilePage() {
@@ -184,6 +185,10 @@ export default function ProfilePage() {
   const aiEnabled = aiConfigured(settings);
   const provider = AI_PROVIDERS[settings.aiProvider];
   const isAzure = provider.id === "azure";
+  const isCustom = provider.id === "custom";
+  const routing = settings.openRouterRouting;
+  const updateRouting = (patch: Partial<OpenRouterRouting>) =>
+    void update({ openRouterRouting: { ...routing, ...patch } });
   const primaryColor = settings.primaryColor || DEFAULT_PRIMARY_COLOR;
   const lowContrast = contrastRatio(primaryColor, "#ffffff") < 3;
   const duplicateTokens = duplicatePlaceholders(settings.redactionRules);
@@ -403,6 +408,29 @@ export default function ProfilePage() {
             </div>
           )}
 
+          {isCustom && (
+            <div className="mb-4">
+              <label htmlFor="ai-custom-url" className="mb-1.5 block text-sm font-medium text-slate-700">
+                {t("settings.customUrl")}
+              </label>
+              <input
+                id="ai-custom-url"
+                type="url"
+                spellCheck={false}
+                autoComplete="off"
+                value={settings.customBaseUrl}
+                onChange={(event) => void update({ customBaseUrl: event.target.value })}
+                placeholder="https://litellm.example.com"
+                className="form-input"
+              />
+              <p className="mt-1 text-xs text-slate-400">{t("settings.customUrlHint")}</p>
+              <p role="note" className="mt-2 flex items-start gap-2 text-xs text-amber-800">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
+                {t("settings.customCsp")}
+              </p>
+            </div>
+          )}
+
           <div className="mb-4">
             <label htmlFor="api-key" className="mb-1.5 block text-sm font-medium text-slate-700">
               {t("settings.apiKey", { provider: provider.label })}
@@ -427,7 +455,9 @@ export default function ProfilePage() {
                 {t("settings.getKey")}
               </a>
             ) : (
-              <p className="mt-1 text-xs text-slate-400">{t("settings.azureKeyHint")}</p>
+              <p className="mt-1 text-xs text-slate-400">
+                {isCustom ? t("settings.customKeyHint") : t("settings.azureKeyHint")}
+              </p>
             )}
           </div>
 
@@ -448,6 +478,97 @@ export default function ProfilePage() {
               {t(MODEL_HINTS[provider.id])}
             </p>
           </div>
+
+          {provider.id === "openrouter" && (
+            <details className="mb-3 rounded-lg border border-slate-200 p-3">
+              <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                {t("settings.routing")}
+                {openRouterProviderPreferences(routing) && (
+                  <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-normal text-emerald-700">
+                    {t("settings.routingActive")}
+                  </span>
+                )}
+              </summary>
+              <p className="mt-2 mb-3 text-xs text-slate-500">{t("settings.routingDesc")}</p>
+              <div className="mb-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="routing-order" className="mb-1.5 block text-sm text-slate-700">
+                    {t("settings.routingOrder")}
+                  </label>
+                  <input
+                    id="routing-order"
+                    type="text"
+                    spellCheck={false}
+                    value={routing.order}
+                    onChange={(event) => updateRouting({ order: event.target.value })}
+                    placeholder="deepinfra, together"
+                    className="form-input"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="routing-ignore" className="mb-1.5 block text-sm text-slate-700">
+                    {t("settings.routingIgnore")}
+                  </label>
+                  <input
+                    id="routing-ignore"
+                    type="text"
+                    spellCheck={false}
+                    value={routing.ignore}
+                    onChange={(event) => updateRouting({ ignore: event.target.value })}
+                    className="form-input"
+                  />
+                </div>
+              </div>
+              <div className="mb-3 flex flex-col gap-2 text-sm text-slate-700">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={routing.allowFallbacks}
+                    onChange={(event) => updateRouting({ allowFallbacks: event.target.checked })}
+                  />
+                  <span>
+                    {t("settings.routingFallbacks")}
+                    {!routing.allowFallbacks && (
+                      <span className="block text-xs text-slate-500">{t("settings.routingFallbacksOff")}</span>
+                    )}
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={routing.denyDataCollection}
+                    onChange={(event) => updateRouting({ denyDataCollection: event.target.checked })}
+                  />
+                  {t("settings.routingNoTraining")}
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={routing.zdr}
+                    onChange={(event) => updateRouting({ zdr: event.target.checked })}
+                  />
+                  {t("settings.routingZdr")}
+                </label>
+              </div>
+              <label htmlFor="routing-sort" className="mb-1.5 block text-sm text-slate-700">
+                {t("settings.routingSort")}
+              </label>
+              <select
+                id="routing-sort"
+                className="form-input w-full sm:max-w-xs"
+                value={routing.sort}
+                onChange={(event) => updateRouting({ sort: event.target.value as OpenRouterRouting["sort"] })}
+              >
+                <option value="">{t("settings.routingSortDefault")}</option>
+                <option value="price">{t("settings.routingSortPrice")}</option>
+                <option value="throughput">{t("settings.routingSortThroughput")}</option>
+                <option value="latency">{t("settings.routingSortLatency")}</option>
+              </select>
+            </details>
+          )}
 
           <div
             className={`mt-2 rounded-lg border p-3 text-sm ${

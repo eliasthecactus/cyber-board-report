@@ -12,7 +12,9 @@ FROM dependencies AS build
 WORKDIR /app
 
 COPY . .
-RUN npm run build
+# nginx sends the Content-Security-Policy as a header, filled in at start, so
+# no <meta> copy is baked in (it would block hosts added via AI_CONNECT_SRC).
+RUN CSP_META=off npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 
@@ -20,7 +22,17 @@ LABEL org.opencontainers.image.title="Cyber Board Reports"
 LABEL org.opencontainers.image.description="Local-first cyber security board report editor"
 LABEL org.opencontainers.image.licenses="MIT"
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Extra origins AI requests may go to, e.g. a LiteLLM proxy (see README).
+ENV AI_CONNECT_SRC=""
+
+# nginx.conf is a template: at start the entrypoint fills in AI_CONNECT_SRC
+# (and nothing else) and writes the result to /tmp, which stays writable in a
+# read-only container. conf.d only points there.
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
+    NGINX_ENVSUBST_FILTER=^AI_CONNECT_SRC\$
+COPY nginx.conf /etc/nginx/templates/cbr/default.conf.template
+RUN echo "include /tmp/cbr/default.conf;" > /etc/nginx/conf.d/default.conf
+COPY --chmod=755 docker/15-check-ai-connect-src.envsh /docker-entrypoint.d/
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

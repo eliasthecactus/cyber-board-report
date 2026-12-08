@@ -47,11 +47,14 @@ describe("storage", () => {
       azureApiKey: "azure-secret",
       azureEndpoint: "https://res.openai.azure.com",
       azureModel: "gpt-5-mini-prod",
+      customApiKey: "sk-litellm-secret",
+      customBaseUrl: "https://litellm.example.com",
+      openRouterRouting: { ...settings.openRouterRouting, order: "deepinfra", allowFallbacks: false },
     });
 
     const standard = await storage.exportSnapshot();
     const json = JSON.stringify(standard);
-    for (const secret of ["sk-openai-secret", "sk-ant-secret", "azure-secret"]) {
+    for (const secret of ["sk-openai-secret", "sk-ant-secret", "azure-secret", "sk-litellm-secret"]) {
       expect(json).not.toContain(secret);
     }
     expect(standard.settings.azureEndpoint).toBe("https://res.openai.azure.com");
@@ -70,6 +73,9 @@ describe("storage", () => {
     expect(imported.aiProvider).toBe("azure");
     expect(imported.anthropicApiKey).toBe("sk-ant-secret");
     expect(imported.azureModel).toBe("gpt-5-mini-prod");
+    expect(imported.customBaseUrl).toBe("https://litellm.example.com");
+    expect(imported.customApiKey).toBe("sk-litellm-secret");
+    expect(imported.openRouterRouting).toMatchObject({ order: "deepinfra", allowFallbacks: false });
   });
 
   it("imports only the selected settings and never clobbers existing report ids", async () => {

@@ -179,6 +179,9 @@ jobs:
 
       - name: Build production
         working-directory: prod
+        env:
+          # Extra AI hosts (e.g. a LiteLLM proxy), set as a repository variable.
+          AI_CONNECT_SRC: ${{ vars.AI_CONNECT_SRC }}
         run: npm ci && npm run build
 
       - name: Build dev
@@ -186,6 +189,7 @@ jobs:
         working-directory: dev
         env:
           VITE_APP_CHANNEL: dev
+          AI_CONNECT_SRC: ${{ vars.AI_CONNECT_SRC }}
         run: npm ci && npm run build
 
       - name: Assemble site

@@ -1,4 +1,4 @@
-import type { AiProvider, AppSettings } from "@/types";
+import type { AiProvider, AppSettings, OpenRouterRouting } from "@/types";
 
 /**
  * AI providers and the transport to each of them. Every request goes straight
@@ -9,7 +9,15 @@ import type { AiProvider, AppSettings } from "@/types";
 /** Error with a stable `code` so the UI can show a translated message. */
 export class AiError extends Error {
   constructor(
-    public readonly code: "noKey" | "noEndpoint" | "badEndpoint" | "network" | "http" | "empty" | "refused",
+    public readonly code:
+      | "noKey"
+      | "noEndpoint"
+      | "badEndpoint"
+      | "network"
+      | "blocked"
+      | "http"
+      | "empty"
+      | "refused",
     public readonly detail = "",
     /** Display name of the provider the request was for. */
     public readonly provider = "",
@@ -36,6 +44,8 @@ export interface ProviderInfo {
   keyPlaceholder: string;
   /** Where to create a key, or "" when that depends on the user's own resource. */
   keyUrl: string;
+  /** False when the provider can run without a key (a local LiteLLM proxy). */
+  keyRequired: boolean;
 }
 
 export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
@@ -48,6 +58,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     defaultModel: "openai/gpt-4o-mini",
     keyPlaceholder: "sk-or-...",
     keyUrl: "https://openrouter.ai/keys",
+    keyRequired: true,
   },
   openai: {
     id: "openai",
@@ -57,6 +68,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     defaultModel: "gpt-5-mini",
     keyPlaceholder: "sk-...",
     keyUrl: "https://platform.openai.com/api-keys",
+    keyRequired: true,
   },
   anthropic: {
     id: "anthropic",
@@ -66,6 +78,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     defaultModel: "claude-opus-5-5",
     keyPlaceholder: "sk-ant-...",
     keyUrl: "https://platform.claude.com/settings/keys",
+    keyRequired: true,
   },
   azure: {
     id: "azure",
@@ -76,6 +89,17 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     defaultModel: "",
     keyPlaceholder: "",
     keyUrl: "",
+    keyRequired: true,
+  },
+  custom: {
+    id: "custom",
+    label: "LiteLLM / OpenAI-compatible",
+    keyField: "customApiKey",
+    modelField: "customModel",
+    defaultModel: "",
+    keyPlaceholder: "sk-...",
+    keyUrl: "",
+    keyRequired: false,
   },
 };
 
@@ -99,13 +123,72 @@ export function providerModel(settings: AppSettings): string {
 
 /** True when the selected provider has everything it needs to send a request. */
 export function aiConfigured(settings: AppSettings): boolean {
-  if (!providerApiKey(settings)) {
+  const info = providerInfo(settings);
+  if (info.keyRequired && !providerApiKey(settings)) {
     return false;
   }
-  if (settings.aiProvider === "azure") {
+  if (info.id === "azure") {
     return Boolean(settings.azureEndpoint.trim() && settings.azureModel.trim());
   }
+  if (info.id === "custom") {
+    return Boolean(settings.customBaseUrl.trim() && settings.customModel.trim());
+  }
   return true;
+}
+
+export function defaultOpenRouterRouting(): OpenRouterRouting {
+  return { order: "", ignore: "", allowFallbacks: true, denyDataCollection: false, zdr: false, sort: "" };
+}
+
+function slugList(value: string): string[] {
+  return value
+    .split(/[,\s]+/)
+    .map((slug) => slug.trim())
+    .filter(Boolean);
+}
+
+/**
+ * The `provider` object for an OpenRouter request, or undefined when the
+ * routing is left at OpenRouter's defaults.
+ */
+export function openRouterProviderPreferences(routing: OpenRouterRouting): Record<string, unknown> | undefined {
+  const order = slugList(routing.order);
+  const ignore = slugList(routing.ignore);
+  const preferences: Record<string, unknown> = {
+    ...(order.length ? { order } : {}),
+    ...(ignore.length ? { ignore } : {}),
+    ...(routing.allowFallbacks ? {} : { allow_fallbacks: false }),
+    ...(routing.denyDataCollection ? { data_collection: "deny" } : {}),
+    ...(routing.zdr ? { zdr: true } : {}),
+    ...(routing.sort ? { sort: routing.sort } : {}),
+  };
+  return Object.keys(preferences).length ? preferences : undefined;
+}
+
+/**
+ * Chat completions URL of an OpenAI-compatible server such as a LiteLLM
+ * proxy. Accepts the server root, its ".../v1" base URL or the full
+ * ".../chat/completions" URL. Plain http is allowed for local and internal
+ * servers; the Content-Security-Policy decides which hosts are reachable.
+ */
+export function customChatUrl(baseUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(baseUrl.trim());
+  } catch {
+    throw new AiError("badEndpoint", "", AI_PROVIDERS.custom.label);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new AiError("badEndpoint", "", AI_PROVIDERS.custom.label);
+  }
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path.endsWith("/chat/completions")) {
+    return `${url.origin}${path}${url.search}`;
+  }
+  if (/\/v\d+$/.test(path)) {
+    return `${url.origin}${path}/chat/completions`;
+  }
+  return `${url.origin}${path}/v1/chat/completions`;
 }
 
 /** Azure hosts the CSP allows. A resource endpoint must sit under one of them. */
@@ -147,14 +230,20 @@ interface ChatCompletionsRequest {
 
 /** OpenAI-style chat completions, spoken by OpenRouter, OpenAI and Azure. */
 async function callChatCompletions({ provider, url, headers, body }: ChatCompletionsRequest): Promise<string> {
+  const origin = new URL(url).origin;
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    });
-  } catch {
+    response = await whileWatchingCsp(origin, () =>
+      fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      }),
+    );
+  } catch (error) {
+    if (error instanceof AiError) {
+      throw new AiError(error.code, error.detail, provider);
+    }
     throw new AiError("network", "", provider);
   }
 
@@ -181,6 +270,37 @@ async function callChatCompletions({ provider, url, headers, body }: ChatComplet
     throw new AiError("empty", "", provider);
   }
   return content.trim();
+}
+
+/**
+ * Run a request and turn a failure caused by the Content-Security-Policy into
+ * a "blocked" error naming the origin, so the user knows it is the app's
+ * policy and not their network. Browsers only report this through an event.
+ */
+async function whileWatchingCsp<T>(origin: string, request: () => Promise<T>): Promise<T> {
+  let blocked = false;
+  const onViolation = (event: SecurityPolicyViolationEvent) => {
+    try {
+      if (new URL(event.blockedURI).origin === origin) {
+        blocked = true;
+      }
+    } catch {
+      // blockedURI can be a keyword such as "inline".
+    }
+  };
+  document.addEventListener("securitypolicyviolation", onViolation);
+  try {
+    return await request();
+  } catch (error) {
+    // The violation event is queued as a task; give it a moment to arrive.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (blocked) {
+      throw new AiError("blocked", origin);
+    }
+    throw error;
+  } finally {
+    document.removeEventListener("securitypolicyviolation", onViolation);
+  }
 }
 
 /** Claude models that accept the server-side refusal fallback. */
@@ -240,7 +360,7 @@ export async function sendChat(settings: AppSettings, messages: ChatMessage[]): 
   const info = providerInfo(settings);
   const apiKey = providerApiKey(settings);
   const model = providerModel(settings) || info.defaultModel;
-  if (!apiKey) {
+  if (info.keyRequired && !apiKey) {
     throw new AiError("noKey", "", info.label);
   }
 
@@ -254,7 +374,12 @@ export async function sendChat(settings: AppSettings, messages: ChatMessage[]): 
           "HTTP-Referer": window.location.origin,
           "X-Title": "Cyber Board Reports",
         },
-        body: { model, messages, temperature: 0.4 },
+        body: {
+          model,
+          messages,
+          temperature: 0.4,
+          ...withProvider(openRouterProviderPreferences(settings.openRouterRouting)),
+        },
       });
     case "openai":
       // No temperature: reasoning models (gpt-5, o-series) reject anything but the default.
@@ -275,7 +400,22 @@ export async function sendChat(settings: AppSettings, messages: ChatMessage[]): 
         body: { model, messages },
       });
     }
+    case "custom": {
+      if (!settings.customBaseUrl.trim() || !model) {
+        throw new AiError("noEndpoint", "", info.label);
+      }
+      return callChatCompletions({
+        provider: info.label,
+        url: customChatUrl(settings.customBaseUrl),
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+        body: { model, messages },
+      });
+    }
     case "anthropic":
       return callAnthropic(apiKey, model, messages);
   }
+}
+
+function withProvider(preferences: Record<string, unknown> | undefined) {
+  return preferences ? { provider: preferences } : {};
 }

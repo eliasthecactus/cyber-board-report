@@ -219,7 +219,26 @@ export interface Report {
 export type AppLanguage = "en" | "de";
 
 /** Where AI requests go. Each provider keeps its own key and model. */
-export type AiProvider = "openrouter" | "openai" | "anthropic" | "azure";
+export type AiProvider = "openrouter" | "openai" | "anthropic" | "azure" | "custom";
+
+/**
+ * OpenRouter provider routing (https://openrouter.ai/docs/features/provider-routing).
+ * Lists are comma separated provider slugs as typed by the user.
+ */
+export interface OpenRouterRouting {
+  /** Providers to try first, in this order (e.g. "deepinfra, together"). */
+  order: string;
+  /** Providers never to use. */
+  ignore: string;
+  /** When false, only the providers in `order` are used. */
+  allowFallbacks: boolean;
+  /** Only use providers that don't store or train on prompts. */
+  denyDataCollection: boolean;
+  /** Only use zero data retention endpoints. */
+  zdr: boolean;
+  /** Prefer the cheapest, fastest or lowest-latency provider; "" keeps OpenRouter's default. */
+  sort: "" | "price" | "throughput" | "latency";
+}
 
 /**
  * A keyword that is swapped for a neutral placeholder before any text is sent
@@ -239,6 +258,7 @@ export interface AppSettings {
   aiProvider: AiProvider;
   openRouterApiKey: string;
   openRouterModel: string;
+  openRouterRouting: OpenRouterRouting;
   openAiApiKey: string;
   openAiModel: string;
   anthropicApiKey: string;
@@ -248,6 +268,11 @@ export interface AppSettings {
   azureEndpoint: string;
   /** Azure deployment name (sent as the model). */
   azureModel: string;
+  /** OpenAI-compatible endpoint such as a LiteLLM proxy, e.g. https://litellm.example.com */
+  customBaseUrl: string;
+  /** Optional: LiteLLM and local servers often run without a key. */
+  customApiKey: string;
+  customModel: string;
   redactionRules: RedactionRule[];
   /** Optional company logo (data URL) shown on every presentation slide. */
   logo: string;
