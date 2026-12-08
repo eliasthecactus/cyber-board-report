@@ -1,10 +1,43 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Level, Report, Risk } from "@/types";
 import { AlertTriangle, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
-import { riskStatColor, riskTrendColor } from "../palette";
+import { levelColor, riskStatColor, riskTrendColor } from "../palette";
 import { RiskMatrix } from "../RiskMatrix";
+
+/** Fixed line height of a risk description, so the lines that fit can be counted exactly. */
+const DESCRIPTION_LINE_PX = 21;
+
+/** A description clamped to as many whole lines as the rest of its card has room for. */
+function FittedDescription({ text }: { text: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [lines, setLines] = useState(2);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current!;
+    const fit = () => setLines(Math.floor(box.clientHeight / DESCRIPTION_LINE_PX));
+    fit();
+    // The box grows or shrinks with the card grid and with the logo once it has loaded.
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={boxRef} className="mt-2 min-h-0 flex-1 overflow-hidden">
+      {lines > 0 && (
+        <p
+          className="m-0 line-clamp-2 text-[14px] text-slate-600"
+          style={{ lineHeight: `${DESCRIPTION_LINE_PX}px`, WebkitLineClamp: lines }}
+        >
+          {text}
+        </p>
+      )}
+    </div>
+  );
+}
 
 interface TopRisksSlideProps {
   report: Report;
@@ -34,6 +67,10 @@ export function riskStats(report: Report): { critical: number; worsening: number
 export default function TopRisksSlide({ report }: TopRisksSlideProps) {
   const t = useT();
   const shownRisks = risksForSlide(report);
+  const columns = report.showRiskMatrix ? 1 : 2;
+  const rows = Math.ceil(shownRisks.length / columns);
+  // Likelihood and impact only when the cards are tall enough to keep room for the description.
+  const showLevels = rows <= 2;
 
   const counts = riskStats(report);
   const stats = [
@@ -61,45 +98,53 @@ export default function TopRisksSlide({ report }: TopRisksSlideProps) {
           </div>
 
           <div
-            className={`grid min-h-0 flex-1 gap-5 ${
+            className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-5 ${
               report.showRiskMatrix ? "grid-cols-[1.4fr_1fr]" : "grid-cols-1"
             }`}
           >
-            {/* Risk list */}
-            <div className={report.showRiskMatrix ? "flex flex-col gap-2" : "grid grid-cols-2 gap-2 content-start"}>
-              <h3 className={`m-0 text-[13px] font-bold uppercase tracking-wider text-slate-400 ${report.showRiskMatrix ? "" : "col-span-2"}`}>
+            {/* Risk list: the cards share the full height, the descriptions use what is left of it. */}
+            <div className="flex min-h-0 flex-col gap-2">
+              <h3 className="m-0 text-[13px] font-bold uppercase tracking-wider text-slate-400">
                 {t("slide.risks.highPriority")}
               </h3>
-              {shownRisks.map((risk) => {
-                const TrendIcon = risk.trend === "worsening" ? ArrowUp : risk.trend === "stable" ? Minus : ArrowDown;
-                const trendColor = riskTrendColor[risk.trend];
-                return (
-                  <div
-                    key={risk.id}
-                    className="rounded-lg bg-slate-50 p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h4 className="m-0 truncate text-[15px] font-semibold text-slate-900">
-                          {risk.name}
-                        </h4>
-                        {risk.description && (
-                          <p className="m-0 mt-0.5 line-clamp-2 text-[13px] text-slate-500">
-                            {risk.description}
-                          </p>
-                        )}
+              <div
+                className="grid min-h-0 flex-1 gap-3"
+                style={{
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+                }}
+              >
+                {shownRisks.map((risk) => {
+                  const TrendIcon = risk.trend === "worsening" ? ArrowUp : risk.trend === "stable" ? Minus : ArrowDown;
+                  return (
+                    <div key={risk.id} className="flex min-h-0 flex-col rounded-lg bg-slate-50 px-4 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="m-0 min-w-0 truncate text-[16px] font-semibold text-slate-900">{risk.name}</h4>
+                        <TrendIcon size={18} className="mt-0.5 shrink-0" style={{ color: riskTrendColor[risk.trend] }} aria-hidden />
                       </div>
-                      <TrendIcon size={16} className="mt-0.5 shrink-0" style={{ color: trendColor }} aria-hidden />
+                      {showLevels && (
+                        <div className="mt-1 flex flex-wrap gap-x-4 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          <span>
+                            {t("ed.risks.likelihood")}{" "}
+                            <span style={{ color: levelColor[risk.likelihood] }}>{t(`enum.${risk.likelihood}`)}</span>
+                          </span>
+                          <span>
+                            {t("ed.risks.impact")}{" "}
+                            <span style={{ color: levelColor[risk.businessImpact] }}>{t(`enum.${risk.businessImpact}`)}</span>
+                          </span>
+                        </div>
+                      )}
+                      {risk.description && <FittedDescription text={risk.description} />}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             {/* Risk matrix */}
             {report.showRiskMatrix && (
-              <div className="flex min-w-0 flex-col">
-                <h3 className="m-0 mb-2 text-[13px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="flex min-h-0 min-w-0 flex-col gap-2">
+                <h3 className="m-0 text-[13px] font-bold uppercase tracking-wider text-slate-400">
                   {t("slide.risks.distribution")}
                 </h3>
                 <RiskMatrix risks={report.topRisks} />
