@@ -408,7 +408,8 @@ export default function DashboardPage() {
               detail: (
                 <RowWarning>
                   {t("backup.aiImportDetail", {
-                    model: importState.info.aiModel ?? "—",
+                    model:
+                      [importState.info.aiProvider, importState.info.aiModel].filter(Boolean).join(": ") || "—",
                     keywords: importState.info.redactionKeywords.join(", ") || "—",
                   })}
                 </RowWarning>

@@ -1,20 +1,9 @@
 import type { AppSettings, RedactionRule } from "@/types";
+import { sendChat, type ChatMessage } from "@/lib/aiProviders";
+
+export { AiError, type ChatMessage } from "@/lib/aiProviders";
 
 export type AiAction = "fill" | "rephrase" | "summarize" | "extend";
-
-export const OPENROUTER_ORIGIN = "https://openrouter.ai";
-const OPENROUTER_URL = `${OPENROUTER_ORIGIN}/api/v1/chat/completions`;
-
-/** Error with a stable `code` so the UI can show a translated message. */
-export class AiError extends Error {
-  constructor(
-    public readonly code: "noKey" | "network" | "http" | "empty",
-    public readonly detail = "",
-  ) {
-    super(`AI request failed: ${code}${detail ? ` (${detail})` : ""}`);
-    this.name = "AiError";
-  }
-}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -77,58 +66,6 @@ export function duplicatePlaceholders(rules: RedactionRule[]): string[] {
     seen.set(key, (seen.get(key) ?? 0) + 1);
   }
   return [...seen].filter(([, count]) => count > 1).map(([token]) => token);
-}
-
-export interface ChatMessage {
-  role: "system" | "user";
-  content: string;
-}
-
-async function callOpenRouter(settings: AppSettings, messages: ChatMessage[]): Promise<string> {
-  const apiKey = settings.openRouterApiKey.trim();
-  if (!apiKey) {
-    throw new AiError("noKey");
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(OPENROUTER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": window.location.origin,
-        "X-Title": "Cyber Board Reports",
-      },
-      body: JSON.stringify({
-        model: settings.openRouterModel,
-        messages,
-        temperature: 0.4,
-      }),
-    });
-  } catch {
-    throw new AiError("network");
-  }
-
-  if (!response.ok) {
-    let detail: string;
-    try {
-      const errJson = (await response.json()) as { error?: { message?: string } };
-      detail = errJson?.error?.message ?? "";
-    } catch {
-      detail = "";
-    }
-    throw new AiError("http", `${response.status}${detail ? `: ${detail}` : ""}`);
-  }
-
-  const data = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const content = data.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new AiError("empty");
-  }
-  return content.trim();
 }
 
 function languageName(settings: AppSettings): string {
@@ -269,6 +206,6 @@ export function buildAssistMessages(params: AssistParams): ChatMessage[] {
  * rules; placeholders are restored in the returned text.
  */
 export async function assistText(params: AssistParams): Promise<string> {
-  const raw = await callOpenRouter(params.settings, buildAssistMessages(params));
+  const raw = await sendChat(params.settings, buildAssistMessages(params));
   return stripLabelEcho(restoreRedaction(raw, params.settings.redactionRules), params.fieldLabel);
 }

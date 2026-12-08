@@ -5,7 +5,8 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { describeError } from "@/lib/errors";
 import { useReportContext } from "@/lib/reportContext";
-import { assistText, buildAssistMessages, type AiAction, type ChatMessage } from "@/lib/openrouter";
+import { assistText, buildAssistMessages, type AiAction, type ChatMessage } from "@/lib/ai";
+import { aiConfigured, providerInfo, providerModel } from "@/lib/aiProviders";
 import { Modal } from "./Modal";
 
 interface AiTextareaProps extends Omit<ComponentProps<"textarea">, "value" | "onChange"> {
@@ -31,7 +32,7 @@ export function AiTextarea({
   const [previous, setPrevious] = useState<string | null>(null);
   const [preview, setPreview] = useState<ChatMessage[] | null>(null);
 
-  const aiEnabled = Boolean(settings.openRouterApiKey.trim());
+  const aiEnabled = aiConfigured(settings);
   const hasText = value.trim().length > 0;
 
   const params = (action: AiAction) => ({
@@ -135,7 +136,10 @@ export function AiTextarea({
       {preview && (
         <Modal
           title={t("ai.previewDialogTitle")}
-          description={t("ai.previewDialogDesc", { model: settings.openRouterModel })}
+          description={t("ai.previewDialogDesc", {
+            provider: providerInfo(settings).label,
+            model: providerModel(settings) || providerInfo(settings).defaultModel,
+          })}
           onClose={() => setPreview(null)}
           className="max-w-3xl"
         >

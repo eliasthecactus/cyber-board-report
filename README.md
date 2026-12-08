@@ -31,11 +31,22 @@ The app is a client-only Vite/React single-page app. There is no backend, API se
 
 ## AI assistance and privacy
 
-AI help is **off** until you add an [OpenRouter](https://openrouter.ai) API key under **Settings**. When you use an AI action (Fill, Rephrase, Summarize, Extend), the app sends the field text **and the rest of the report** (as context) straight from your browser to OpenRouter and the model provider you selected. Nothing is sent otherwise.
+AI help is **off** until you pick a provider and add its API key under **Settings**. Supported providers:
+
+| Provider | What you enter | Default model |
+|---|---|---|
+| [OpenRouter](https://openrouter.ai) | API key, model (e.g. `openai/gpt-4o-mini`) | `openai/gpt-4o-mini` |
+| [OpenAI](https://platform.openai.com) | API key, model | `gpt-5-mini` |
+| [Claude (Anthropic)](https://platform.claude.com) | API key, model | `claude-opus-5-5` |
+| Azure AI Foundry / Azure OpenAI | Resource endpoint, API key, deployment name | none |
+
+Each provider keeps its own key and model, so switching back and forth doesn't lose anything. For Azure, paste the resource endpoint (`https://<resource>.openai.azure.com` or `https://<resource>.services.ai.azure.com`); the app calls the v1 chat completions API there with the deployment name as the model. A full `.../chat/completions` URL also works. With Claude Opus 5.5, Opus 5, Sonnet 5.5 and the Fable models, a declined request is automatically retried on a fallback model.
+
+When you use an AI action (Fill, Rephrase, Summarize, Extend), the app sends the field text **and the rest of the report** (as context) straight from your browser to the provider you selected (with OpenRouter, also to the model's provider). Nothing is sent otherwise.
 
 - **Redaction rules** replace sensitive terms (company, product or people names) with placeholders before anything is sent, and swap them back in the answer. Matching ignores case and only replaces whole words; longer terms are replaced first. If you leave the placeholder empty, a neutral token like `[ENTITY_1]` is used.
 - **"What's sent?"** under each AI-enabled field shows the exact redacted request before you send anything.
-- The API key is stored in this browser only. It is **left out of backups** unless you explicitly tick it when exporting. When importing a backup, AI settings and keys are never preselected.
+- API keys are stored in this browser only. They are **left out of backups** unless you explicitly tick it when exporting. When importing a backup, AI settings and keys are never preselected.
 
 ## Quick start
 
@@ -82,7 +93,7 @@ The file format and schema versioning are documented in [docs/data-model.md](doc
 ## Security notes
 
 - The app is designed for local use and local browser storage. It has no server-side access control, central backups, audit logs or collaboration permissions.
-- The built `index.html` carries a Content-Security-Policy that only allows same-origin resources plus `https://openrouter.ai` for AI requests. The nginx image sends the same policy as a header, plus `frame-ancestors 'none'`. Keep `CONTENT_SECURITY_POLICY` in `vite.config.ts` and `nginx.conf` in sync.
+- The built `index.html` carries a Content-Security-Policy that only allows same-origin resources plus the AI providers (`https://openrouter.ai`, `https://api.openai.com`, `https://api.anthropic.com` and Azure's `*.openai.azure.com`, `*.services.ai.azure.com`, `*.cognitiveservices.azure.com`) for AI requests. The nginx image sends the same policy as a header, plus `frame-ancestors 'none'`. Keep `CONTENT_SECURITY_POLICY` in `vite.config.ts` and `nginx.conf` in sync.
 - Imported data is validated field by field. Logos must be image data URLs, so an imported file can't make the app load remote resources.
 - Treat exported JSON, PDF and PPTX files as sensitive board material.
 
@@ -158,7 +169,8 @@ src/
 │   ├── reportFactory.ts    # Report creation, validation and schema upgrades
 │   ├── brief*.ts           # Board brief: templates, grid logic, computed figures
 │   ├── useAutosave.ts      # Debounced autosave that never drops edits
-│   ├── openrouter.ts       # AI requests and redaction
+│   ├── ai.ts               # AI prompts and redaction
+│   ├── aiProviders.ts      # AI providers (OpenRouter, OpenAI, Claude, Azure) and requests
 │   ├── exportPdf.ts        # Image PDF export
 │   ├── exportPptx.ts       # PowerPoint export
 │   ├── i18n/               # Typed en/de dictionaries

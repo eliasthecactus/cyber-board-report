@@ -2,6 +2,7 @@ import type { AppSettings, Report } from "@/types";
 import { createId, normalizeReport, reportSortValue } from "@/lib/reportFactory";
 import { normalizeSettings } from "@/lib/settingsDefaults";
 import { IS_DEV_CHANNEL } from "@/lib/channel";
+import { AI_PROVIDERS, AI_PROVIDER_IDS, isAiProvider } from "@/lib/aiProviders";
 
 // Dev and prod share an origin on GitHub Pages, so dev gets its own database.
 const DB_NAME = IS_DEV_CHANNEL ? "cyber-board-reports-local-dev" : "cyber-board-reports-local";
@@ -58,9 +59,9 @@ export interface SnapshotSelection {
   name: boolean;
   logo: boolean;
   primaryColor: boolean;
-  /** AI model and redaction rules (not the API key). */
+  /** AI provider, models, Azure endpoint and redaction rules (not the API keys). */
   ai: boolean;
-  /** The OpenRouter API key. Off by default: backups are often shared. */
+  /** The AI providers' API keys. Off by default: backups are often shared. */
   apiKey: boolean;
   language: boolean;
 }
@@ -77,6 +78,8 @@ export interface SnapshotInfo {
   language: string | null;
   /** AI settings in the file, shown so the user can review them before import. */
   aiModel: string | null;
+  /** Display name of the provider the file selects, if any. */
+  aiProvider: string | null;
   redactionKeywords: string[];
 }
 
@@ -92,6 +95,15 @@ export const DEFAULT_SELECTION: SnapshotSelection = {
 };
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** Settings fields holding API keys. */
+const API_KEY_FIELDS = AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id].keyField);
+/** Settings fields that pick and configure the AI model, without keys. */
+const AI_CONFIG_FIELDS = [...AI_PROVIDER_IDS.map((id) => AI_PROVIDERS[id].modelField), "azureEndpoint"] as const;
+
+function nonBlank(value: unknown): value is string {
+  return typeof value === "string" && Boolean(value.trim());
+}
 
 function defaultProfile(): LocalProfile {
   return {
@@ -374,9 +386,10 @@ export async function exportSnapshot(
     },
     reports,
     settings: {
-      language: fullSettings.language,
-      openRouterApiKey: selection.apiKey ? fullSettings.openRouterApiKey : "",
-      openRouterModel: selection.ai ? fullSettings.openRouterModel : "",
+      ...fullSettings,
+      ...Object.fromEntries(API_KEY_FIELDS.map((field) => [field, selection.apiKey ? fullSettings[field] : ""])),
+      ...Object.fromEntries(AI_CONFIG_FIELDS.map((field) => [field, selection.ai ? fullSettings[field] : ""])),
+      aiProvider: fullSettings.aiProvider,
       redactionRules: selection.ai ? fullSettings.redactionRules : [],
       logo: selection.logo ? fullSettings.logo : "",
       primaryColor: selection.primaryColor ? fullSettings.primaryColor : "",
@@ -404,10 +417,11 @@ export function analyzeSnapshot(payload: unknown): SnapshotInfo {
   const name = typeof profile?.displayName === "string" ? profile.displayName.trim() || null : null;
   const language =
     settings?.language === "en" || settings?.language === "de" ? settings.language : null;
-  const aiModel =
-    typeof settings?.openRouterModel === "string" && settings.openRouterModel.trim()
-      ? settings.openRouterModel.trim()
-      : null;
+  // Files from before providers existed only know OpenRouter.
+  const provider = AI_PROVIDERS[isAiProvider(settings?.aiProvider) ? settings.aiProvider : "openrouter"];
+  const model = settings?.[provider.modelField];
+  const aiModel = nonBlank(model) ? model.trim() : null;
+  const hasAiConfig = AI_CONFIG_FIELDS.some((field) => nonBlank(settings?.[field]));
   const redactionKeywords = Array.isArray(settings?.redactionRules)
     ? settings.redactionRules
         .map((rule) => (isRecord(rule) && typeof rule.keyword === "string" ? rule.keyword : ""))
@@ -419,11 +433,12 @@ export function analyzeSnapshot(payload: unknown): SnapshotInfo {
     name,
     hasLogo: typeof settings?.logo === "string" && settings.logo.startsWith("data:image/"),
     hasPrimaryColor: typeof settings?.primaryColor === "string" && HEX_COLOR.test(settings.primaryColor),
-    hasAi: Boolean(aiModel || redactionKeywords.length),
-    hasApiKey: typeof settings?.openRouterApiKey === "string" && Boolean(settings.openRouterApiKey.trim()),
+    hasAi: Boolean(hasAiConfig || redactionKeywords.length),
+    hasApiKey: API_KEY_FIELDS.some((field) => nonBlank(settings?.[field])),
     hasLanguage: language !== null,
     language,
     aiModel,
+    aiProvider: hasAiConfig ? provider.label : null,
     redactionKeywords,
   };
 }
@@ -519,23 +534,31 @@ export async function importSnapshotPayload(
   let settingsImported = false;
   if (incoming) {
     const patch: Partial<AppSettings> = {};
+    const stringPatch = patch as Partial<Record<keyof AppSettings, string>>;
     if (selection.language && (incoming.language === "en" || incoming.language === "de")) {
       patch.language = incoming.language;
     }
     if (selection.ai) {
-      if (typeof incoming.openRouterModel === "string" && incoming.openRouterModel.trim()) {
-        patch.openRouterModel = incoming.openRouterModel;
+      for (const field of AI_CONFIG_FIELDS) {
+        const value = incoming[field];
+        if (nonBlank(value)) {
+          stringPatch[field] = value;
+        }
+      }
+      if (isAiProvider(incoming.aiProvider)) {
+        patch.aiProvider = incoming.aiProvider;
       }
       if (Array.isArray(incoming.redactionRules)) {
         patch.redactionRules = incoming.redactionRules;
       }
     }
-    if (
-      selection.apiKey &&
-      typeof incoming.openRouterApiKey === "string" &&
-      incoming.openRouterApiKey.trim()
-    ) {
-      patch.openRouterApiKey = incoming.openRouterApiKey;
+    if (selection.apiKey) {
+      for (const field of API_KEY_FIELDS) {
+        const value = incoming[field];
+        if (nonBlank(value)) {
+          stringPatch[field] = value;
+        }
+      }
     }
     if (selection.logo && typeof incoming.logo === "string" && incoming.logo.startsWith("data:image/")) {
       patch.logo = incoming.logo;

@@ -14,15 +14,16 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import type { AppLanguage, RedactionRule } from "@/types";
+import type { AiProvider, AppLanguage, RedactionRule } from "@/types";
+import { AI_PROVIDERS, AI_PROVIDER_IDS, aiConfigured } from "@/lib/aiProviders";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/settingsDefaults";
 import { navigateTo } from "@/lib/navigation";
 import { createId } from "@/lib/reportFactory";
 import { useSettings } from "@/lib/settings";
-import { useT } from "@/lib/i18n";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { describeError } from "@/lib/errors";
 import { contrastRatio } from "@/lib/color";
-import { duplicatePlaceholders } from "@/lib/openrouter";
+import { duplicatePlaceholders } from "@/lib/ai";
 import { BackupExportDialog } from "@/components/dashboard/BackupExportDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageSpinner } from "@/components/ui/PageState";
@@ -35,6 +36,13 @@ import {
   saveProfile,
   type LocalProfile,
 } from "@/lib/storage";
+
+const MODEL_HINTS: Record<AiProvider, MessageKey> = {
+  openrouter: "settings.modelHint",
+  openai: "settings.modelHint.openai",
+  anthropic: "settings.modelHint.anthropic",
+  azure: "settings.deploymentHint",
+};
 
 export default function ProfilePage() {
   const t = useT();
@@ -173,7 +181,9 @@ export default function ProfilePage() {
     return <PageSpinner />;
   }
 
-  const aiEnabled = Boolean(settings.openRouterApiKey.trim());
+  const aiEnabled = aiConfigured(settings);
+  const provider = AI_PROVIDERS[settings.aiProvider];
+  const isAzure = provider.id === "azure";
   const primaryColor = settings.primaryColor || DEFAULT_PRIMARY_COLOR;
   const lowContrast = contrastRatio(primaryColor, "#ffffff") < 3;
   const duplicateTokens = duplicatePlaceholders(settings.redactionRules);
@@ -357,42 +367,86 @@ export default function ProfilePage() {
           </p>
 
           <div className="mb-4">
+            <label htmlFor="ai-provider" className="mb-1.5 block text-sm font-medium text-slate-700">
+              {t("settings.provider")}
+            </label>
+            <select
+              id="ai-provider"
+              className="form-input w-full sm:max-w-xs"
+              value={settings.aiProvider}
+              onChange={(event) => void update({ aiProvider: event.target.value as AiProvider })}
+            >
+              {AI_PROVIDER_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {AI_PROVIDERS[id].label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {isAzure && (
+            <div className="mb-4">
+              <label htmlFor="ai-endpoint" className="mb-1.5 block text-sm font-medium text-slate-700">
+                {t("settings.endpoint")}
+              </label>
+              <input
+                id="ai-endpoint"
+                type="url"
+                spellCheck={false}
+                autoComplete="off"
+                value={settings.azureEndpoint}
+                onChange={(event) => void update({ azureEndpoint: event.target.value })}
+                placeholder="https://my-resource.openai.azure.com"
+                className="form-input"
+              />
+              <p className="mt-1 text-xs text-slate-400">{t("settings.endpointHint")}</p>
+            </div>
+          )}
+
+          <div className="mb-4">
             <label htmlFor="api-key" className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t("settings.apiKey")}
+              {t("settings.apiKey", { provider: provider.label })}
             </label>
             <input
               id="api-key"
               type="password"
               spellCheck={false}
               autoComplete="off"
-              value={settings.openRouterApiKey}
-              onChange={(event) => void update({ openRouterApiKey: event.target.value })}
-              placeholder="sk-or-..."
+              value={settings[provider.keyField]}
+              onChange={(event) => void update({ [provider.keyField]: event.target.value })}
+              placeholder={provider.keyPlaceholder}
               className="form-input"
             />
-            <a
-              href="https://openrouter.ai/keys"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-block text-xs text-primary underline hover:no-underline"
-            >
-              {t("settings.getKey")}
-            </a>
+            {provider.keyUrl ? (
+              <a
+                href={provider.keyUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block text-xs text-primary underline hover:no-underline"
+              >
+                {t("settings.getKey")}
+              </a>
+            ) : (
+              <p className="mt-1 text-xs text-slate-400">{t("settings.azureKeyHint")}</p>
+            )}
           </div>
 
           <div className="mb-3">
             <label htmlFor="ai-model" className="mb-1.5 block text-sm font-medium text-slate-700">
-              {t("settings.model")}
+              {isAzure ? t("settings.deployment") : t("settings.model")}
             </label>
             <input
               id="ai-model"
               type="text"
-              value={settings.openRouterModel}
-              onChange={(event) => void update({ openRouterModel: event.target.value })}
-              placeholder="openai/gpt-4o-mini"
+              spellCheck={false}
+              value={settings[provider.modelField]}
+              onChange={(event) => void update({ [provider.modelField]: event.target.value })}
+              placeholder={provider.defaultModel || "gpt-5-mini"}
               className="form-input"
             />
-            <p className="mt-1 text-xs text-slate-400">{t("settings.modelHint")}</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {t(MODEL_HINTS[provider.id])}
+            </p>
           </div>
 
           <div

@@ -218,6 +218,9 @@ export interface Report {
 
 export type AppLanguage = "en" | "de";
 
+/** Where AI requests go. Each provider keeps its own key and model. */
+export type AiProvider = "openrouter" | "openai" | "anthropic" | "azure";
+
 /**
  * A keyword that is swapped for a neutral placeholder before any text is sent
  * to the AI, and swapped back to the original value in the AI's response.
@@ -232,8 +235,19 @@ export interface RedactionRule {
 
 export interface AppSettings {
   language: AppLanguage;
+  /** The provider AI actions use. */
+  aiProvider: AiProvider;
   openRouterApiKey: string;
   openRouterModel: string;
+  openAiApiKey: string;
+  openAiModel: string;
+  anthropicApiKey: string;
+  anthropicModel: string;
+  azureApiKey: string;
+  /** Azure AI Foundry / Azure OpenAI resource endpoint, e.g. https://name.openai.azure.com */
+  azureEndpoint: string;
+  /** Azure deployment name (sent as the model). */
+  azureModel: string;
   redactionRules: RedactionRule[];
   /** Optional company logo (data URL) shown on every presentation slide. */
   logo: string;

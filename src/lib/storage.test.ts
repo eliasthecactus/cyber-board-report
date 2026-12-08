@@ -36,6 +36,42 @@ describe("storage", () => {
     expect(withKey.settings.openRouterApiKey).toBe("sk-or-secret");
   });
 
+  it("treats every provider's key like the OpenRouter key", async () => {
+    const storage = await loadStorage();
+    const settings = await storage.getSettings();
+    await storage.saveSettings({
+      ...settings,
+      aiProvider: "azure",
+      openAiApiKey: "sk-openai-secret",
+      anthropicApiKey: "sk-ant-secret",
+      azureApiKey: "azure-secret",
+      azureEndpoint: "https://res.openai.azure.com",
+      azureModel: "gpt-5-mini-prod",
+    });
+
+    const standard = await storage.exportSnapshot();
+    const json = JSON.stringify(standard);
+    for (const secret of ["sk-openai-secret", "sk-ant-secret", "azure-secret"]) {
+      expect(json).not.toContain(secret);
+    }
+    expect(standard.settings.azureEndpoint).toBe("https://res.openai.azure.com");
+
+    const info = storage.analyzeSnapshot(standard);
+    expect(info.hasApiKey).toBe(false);
+    expect(info.aiProvider).toBe("Azure AI Foundry");
+    expect(info.aiModel).toBe("gpt-5-mini-prod");
+
+    const withKeys = await storage.exportSnapshot({ ...storage.DEFAULT_SELECTION, apiKey: true });
+    expect(storage.analyzeSnapshot(withKeys).hasApiKey).toBe(true);
+
+    const fresh = await loadStorage();
+    await fresh.importSnapshotPayload(withKeys, { ...fresh.DEFAULT_SELECTION, apiKey: true });
+    const imported = await fresh.getSettings();
+    expect(imported.aiProvider).toBe("azure");
+    expect(imported.anthropicApiKey).toBe("sk-ant-secret");
+    expect(imported.azureModel).toBe("gpt-5-mini-prod");
+  });
+
   it("imports only the selected settings and never clobbers existing report ids", async () => {
     const storage = await loadStorage();
     const existing = normalizeReport({ id: "same", quarter: "Q1", year: 2026 });
@@ -43,7 +79,14 @@ describe("storage", () => {
 
     const payload = {
       reports: [{ ...existing, title: "Imported" }],
-      settings: { openRouterApiKey: "sk-attacker", openRouterModel: "x/y", redactionRules: [], language: "de" },
+      settings: {
+        aiProvider: "openai",
+        openRouterApiKey: "sk-attacker",
+        openAiApiKey: "sk-attacker",
+        openRouterModel: "x/y",
+        redactionRules: [],
+        language: "de",
+      },
     };
     const result = await storage.importSnapshotPayload(payload, {
       ...storage.DEFAULT_SELECTION,
@@ -57,6 +100,8 @@ describe("storage", () => {
     expect(reports.find((r) => r.id === "same")?.title).toBe("");
     const settings = await storage.getSettings();
     expect(settings.openRouterApiKey).toBe("");
+    expect(settings.openAiApiKey).toBe("");
+    expect(settings.aiProvider).toBe("openrouter");
     expect(settings.openRouterModel).not.toBe("x/y");
     expect(settings.language).toBe("de");
   });

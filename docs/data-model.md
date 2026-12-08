@@ -89,8 +89,16 @@ grid and a block that overlaps an earlier one is dropped.
   "reports": [ /* Report[] */ ],
   "settings": {
     "language": "en",         // "en" | "de"
-    "openRouterApiKey": "",   // empty unless explicitly included on export
+    "aiProvider": "openrouter", // "openrouter" | "openai" | "anthropic" | "azure"
+    "openRouterApiKey": "",   // all *ApiKey fields are empty unless explicitly included on export
     "openRouterModel": "…",
+    "openAiApiKey": "",
+    "openAiModel": "…",
+    "anthropicApiKey": "",
+    "anthropicModel": "…",
+    "azureApiKey": "",
+    "azureEndpoint": "https://…openai.azure.com",
+    "azureModel": "…",        // Azure deployment name
     "redactionRules": [{ "id": "…", "keyword": "Acme", "placeholder": "[COMPANY]" }],
     "logo": "data:image/png;base64,…", // only image data URLs are accepted
     "primaryColor": "#1e3a5f",
