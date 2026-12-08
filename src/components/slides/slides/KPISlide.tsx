@@ -6,10 +6,17 @@ import { periodLabel } from "@/lib/reportFactory";
 import { SlideFrame } from "../SlideFrame";
 import { FixedChart } from "../FixedChart";
 import { SLIDE_LIMITS, useAccent } from "../slideConstants";
+import { CONTENT_HEIGHT, paginate } from "../pagination";
 import { palette } from "../palette";
 
 interface KPISlideProps {
   report: Report;
+  page: number;
+}
+
+/** The KPIs on each of the section's slides: a fixed grid of tiles, so only their number counts. */
+export function kpiPages(report: Report): KPI[][] {
+  return paginate(report.kpis, () => 0, { height: CONTENT_HEIGHT, gap: 0, max: SLIDE_LIMITS.kpis });
 }
 
 export function isTrendGood(kpi: KPI): boolean {
@@ -117,9 +124,9 @@ export function KpiTile({ kpi, report, showChart = true, showTarget = true }: Kp
   );
 }
 
-export default function KPISlide({ report }: KPISlideProps) {
+export default function KPISlide({ report, page }: KPISlideProps) {
   const t = useT();
-  const kpis = report.kpis.slice(0, SLIDE_LIMITS.kpis);
+  const kpis = kpiPages(report)[page] ?? [];
 
   return (
     <SlideFrame report={report} title={t("ed.kpi.title")} icon={BarChart3}>

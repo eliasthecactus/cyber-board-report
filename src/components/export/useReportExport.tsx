@@ -3,7 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import type { Report } from "@/types";
 import SlideRenderer from "@/components/slides/SlideRenderer";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "@/components/slides/slideConstants";
-import { visibleSlides } from "@/components/slides/slideRegistry";
+import { deckPages } from "@/components/slides/slideRegistry";
 import { buildImagePdf, ExportCancelledError, waitForSlideReady } from "@/lib/exportPdf";
 import { buildPptx } from "@/lib/exportPptx";
 import { downloadBlob, reportFileStem } from "@/lib/files";
@@ -38,7 +38,7 @@ export interface ExportSource {
 
 function deckSource(report: Report): ExportSource {
   return {
-    slideCount: visibleSlides(report).length,
+    slideCount: deckPages(report).length,
     renderSlide: (index) => <SlideRenderer report={report} slideIndex={index} />,
     fileStem: reportFileStem(report),
   };

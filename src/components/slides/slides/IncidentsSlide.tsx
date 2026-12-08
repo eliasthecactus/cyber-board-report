@@ -1,18 +1,32 @@
-import type { Report } from "@/types";
+import type { Incident, Report } from "@/types";
 import { AlertCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
+import { CONTENT_HEIGHT, CONTENT_WIDTH, LABEL_ALLOWANCE, paginate, textLines } from "../pagination";
 import { levelColor } from "../palette";
 
 interface IncidentsSlideProps {
   report: Report;
+  page: number;
 }
 
-export default function IncidentsSlide({ report }: IncidentsSlideProps) {
+/** Estimated height of an incident card in px. */
+export function incidentHeight(incident: Incident): number {
+  const paragraphs = [incident.businessImpact, incident.outcome, ...(incident.lessonsLearned ? [incident.lessonsLearned] : [])];
+  const title = Math.max(textLines(incident.title, 17, CONTENT_WIDTH - 32 - 110, { bold: true }) * 25.5, 21);
+  const body = paragraphs.reduce((sum, value) => sum + textLines(`${LABEL_ALLOWANCE} ${value}`, 14, CONTENT_WIDTH - 32) * 19.25, 0);
+  return 32 + title + 8 + body + 4 * (paragraphs.length - 1);
+}
+
+/** The incidents on each of the section's slides. */
+export function incidentPages(report: Report): Incident[][] {
+  return paginate(report.incidents, incidentHeight, { height: CONTENT_HEIGHT, gap: 12, max: SLIDE_LIMITS.incidents });
+}
+
+export default function IncidentsSlide({ report, page }: IncidentsSlideProps) {
   const t = useT();
-  const incidents = report.incidents.slice(0, SLIDE_LIMITS.incidents);
-  const remaining = report.incidents.length - incidents.length;
+  const incidents = incidentPages(report)[page] ?? [];
 
   return (
     <SlideFrame report={report} title={t("ed.inc.title")} icon={AlertCircle}>
@@ -58,11 +72,6 @@ export default function IncidentsSlide({ report }: IncidentsSlideProps) {
               </div>
             );
           })}
-          {remaining > 0 && (
-            <p className="m-0 text-[14px] italic text-slate-400">
-              {t("slide.more", { count: remaining })}
-            </p>
-          )}
         </div>
       )}
     </SlideFrame>

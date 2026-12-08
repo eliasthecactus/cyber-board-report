@@ -3,14 +3,16 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { DomainItem, DomainTrend, Report } from "@/types";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
+import { SLIDE_LIMITS } from "../slideConstants";
+import { CONTENT_HEIGHT, CONTENT_WIDTH, paginate, textLines } from "../pagination";
 import { palette } from "../palette";
 
 interface DomainSlideProps {
   report: Report;
+  page: number;
   items: DomainItem[];
   title: string;
   icon: LucideIcon;
-  max: number;
   emptyKey: MessageKey;
   /** Show the trend label under each item (threat landscape). */
   showTrendLabel?: boolean;
@@ -22,6 +24,25 @@ export const trendIcon: Record<DomainTrend, LucideIcon> = {
   less: ArrowDownRight,
 };
 
+/** Estimated height of an item card in px: two columns, the text beside the trend icon. */
+export function domainItemHeight(item: DomainItem, showTrendLabel: boolean): number {
+  const width = (CONTENT_WIDTH - 12) / 2 - 32 - 28 - 12;
+  const text =
+    textLines(item.text, 15, width, { bold: true }) * 20.625 +
+    (item.detail ? 2 + textLines(item.detail, 13, width) * 17.875 : 0) +
+    (showTrendLabel ? 4 + 16.5 : 0);
+  return 32 + Math.max(30, text);
+}
+
+/** The filled-in items on each of the section's slides. */
+export function domainPages(items: DomainItem[], showTrendLabel: boolean): DomainItem[][] {
+  return paginate(
+    items.filter((item) => item.text.trim()),
+    (item) => domainItemHeight(item, showTrendLabel),
+    { height: CONTENT_HEIGHT, gap: 12, columns: 2, max: SLIDE_LIMITS.domainItems },
+  );
+}
+
 /**
  * Two-column grid of short items with a direction arrow. Shared by the threat
  * landscape and the process / human / technology slides. The arrow colour is
@@ -29,24 +50,22 @@ export const trendIcon: Record<DomainTrend, LucideIcon> = {
  */
 export default function DomainSlide({
   report,
+  page,
   items,
   title,
   icon,
-  max,
   emptyKey,
   showTrendLabel = false,
 }: DomainSlideProps) {
   const t = useT();
-  const visible = items.filter((item) => item.text.trim());
-  const shown = visible.slice(0, max);
-  const remaining = visible.length - shown.length;
+  const shown = domainPages(items, showTrendLabel)[page] ?? [];
 
   return (
     <SlideFrame report={report} title={title} icon={icon}>
-      {visible.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-[15px] italic text-slate-400">{t(emptyKey)}</p>
       ) : (
-        <div className="flex h-full flex-col justify-center gap-3">
+        <div className="flex h-full flex-col justify-center">
           <div className="grid grid-cols-2 gap-3">
             {shown.map((item) => {
               const TrendIcon = trendIcon[item.trend];
@@ -80,11 +99,6 @@ export default function DomainSlide({
               );
             })}
           </div>
-          {remaining > 0 && (
-            <p className="m-0 text-[14px] italic text-slate-400">
-              {t("slide.more", { count: remaining })}
-            </p>
-          )}
         </div>
       )}
     </SlideFrame>

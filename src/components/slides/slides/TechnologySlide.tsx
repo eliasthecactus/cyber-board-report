@@ -1,18 +1,17 @@
-import type { Report } from "@/types";
 import { Cpu } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import DomainSlide from "./DomainSlide";
-import { SLIDE_LIMITS } from "../slideConstants";
+import type { SlideProps } from "../slideRegistry";
 
-export default function TechnologySlide({ report }: { report: Report }) {
+export default function TechnologySlide({ report, page }: SlideProps) {
   const t = useT();
   return (
     <DomainSlide
       report={report}
+      page={page}
       items={report.technologyItems}
       title={t("slide.technology.title")}
       icon={Cpu}
-      max={SLIDE_LIMITS.domainItems}
       emptyKey="slide.domain.none"
     />
   );
