@@ -217,6 +217,7 @@ export interface Report {
 // Application settings (language, AI assist, redaction) ---------------------
 
 export type AppLanguage = "en" | "de";
+export type AppAppearance = "system" | "light" | "dark";
 
 /** Where AI requests go. Each provider keeps its own key and model. */
 export type AiProvider = "openrouter" | "openai" | "anthropic" | "azure" | "custom";
@@ -254,6 +255,8 @@ export interface RedactionRule {
 
 export interface AppSettings {
   language: AppLanguage;
+  /** Light or dark look of the app; "system" follows the device. Slides and exports are always light. */
+  appearance: AppAppearance;
   /** The provider AI actions use. */
   aiProvider: AiProvider;
   openRouterApiKey: string;

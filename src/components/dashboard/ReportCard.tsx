@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
 import { CalendarDays, Copy, Download, Edit2, FileText, LayoutDashboard, Loader2, Play, Trash2 } from "lucide-react";
 import type { Report } from "@/types";
 import { formatDateTime, useLanguage, useT } from "@/lib/i18n";
 import { navigateTo } from "@/lib/navigation";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 
 interface ReportCardProps {
   report: Report;
@@ -29,21 +29,9 @@ export function ReportCard({
   const lang = useLanguage();
   const label = `${report.quarter} ${report.year}`;
 
-  const iconButton = (title: string, onClick: () => void, icon: ReactNode, extra = "", disabled = busy) => (
-    <button
-      className={`cbr-btn cbr-btn-ghost cbr-btn-sm cbr-btn-icon ${extra}`}
-      title={title}
-      aria-label={`${title}: ${label}`}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {icon}
-    </button>
-  );
-
   return (
     <article
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+      className="rounded-xl border border-slate-200 bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
       aria-labelledby={`report-${report.id}`}
     >
       <div className="mb-4 flex items-start justify-between gap-3">
@@ -73,7 +61,7 @@ export function ReportCard({
         ))}
       </dl>
 
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           className="cbr-btn cbr-btn-outline cbr-btn-sm"
           onClick={() => navigateTo(`/editor/${encodeURIComponent(report.id)}`)}
@@ -98,22 +86,34 @@ export function ReportCard({
           <LayoutDashboard size={14} aria-hidden />
           {t("brief.name")}
         </button>
-        {iconButton(t("dashboard.duplicate"), onDuplicate, <Copy size={14} aria-hidden />)}
-        {iconButton(t("dashboard.changeQuarter"), onChangeQuarter, <CalendarDays size={14} aria-hidden />)}
-        {iconButton(
-          t("dashboard.exportSlides"),
-          onExport,
-          exporting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FileText size={14} aria-hidden />,
-          "",
-          exporting,
-        )}
-        {iconButton(t("dashboard.exportReport"), onDownloadJson, <Download size={14} aria-hidden />, "", false)}
-        {iconButton(
-          t("common.delete"),
-          onDelete,
-          busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Trash2 size={14} aria-hidden />,
-          "text-red-600",
-        )}
+        <ActionMenu
+          className="ml-auto"
+          label={t("common.more")}
+          ariaLabel={`${t("dashboard.moreActions")}: ${label}`}
+          items={[
+            { label: t("dashboard.duplicate"), icon: <Copy size={15} aria-hidden />, onSelect: onDuplicate, disabled: busy },
+            {
+              label: t("dashboard.changeQuarter"),
+              icon: <CalendarDays size={15} aria-hidden />,
+              onSelect: onChangeQuarter,
+              disabled: busy,
+            },
+            {
+              label: t("dashboard.exportSlides"),
+              icon: exporting ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <FileText size={15} aria-hidden />,
+              onSelect: onExport,
+              disabled: exporting,
+            },
+            { label: t("dashboard.exportReport"), icon: <Download size={15} aria-hidden />, onSelect: onDownloadJson },
+            {
+              label: t("common.delete"),
+              icon: busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Trash2 size={15} aria-hidden />,
+              onSelect: onDelete,
+              disabled: busy,
+              danger: true,
+            },
+          ]}
+        />
       </div>
     </article>
   );

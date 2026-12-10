@@ -1,11 +1,13 @@
 import { SLIDE_WIDTH } from "./slideConstants";
+import { METRIC_CHARS, METRIC_WIDTHS } from "./fontMetrics";
 
 /*
  * Sections whose items do not fit on one slide continue on further slides.
- * Where the breaks go is estimated from the text, without the DOM, so the
- * preview, the PDF and the PowerPoint export all split a section the same way.
- * The estimate errs on the wide side: a too early break costs some whitespace,
- * a too late one would cut text off.
+ * Where the breaks go is calculated from the text and the slide font's
+ * character widths (fontMetrics.ts), without the DOM, so the preview, the PDF
+ * and the PowerPoint export all split a section the same way. The result errs
+ * slightly on the wide side: a too early break costs some whitespace, a too
+ * late one would cut text off.
  */
 
 /** Width of a content slide's body: the slide minus SlideFrame's side padding. */
@@ -15,13 +17,21 @@ export const CONTENT_HEIGHT = 482;
 /** Stands in for a bold field label ("Geschäftsauswirkung:", the longest) when estimating how labelled text wraps. */
 export const LABEL_ALLOWANCE = "Geschäftsauswirkung:";
 
-/** Advance width of a character in em, rounded up for the slide fonts (Noto Sans Display, Arial in PowerPoint). */
-function charWidth(ch: string): number {
-  if (/[ .,:;'!|()[\]/-]/.test(ch) || /[ijlftrI]/.test(ch)) return 0.3;
-  if (/[mwMW@%]/.test(ch)) return 0.86;
-  if (/[A-ZÄÖÜ]/.test(ch)) return 0.66;
-  if (/[0-9]/.test(ch)) return 0.56;
-  return 0.54;
+/**
+ * Margin on the measured widths. The preview and the PDF use the slide font,
+ * but PowerPoint sets the same text in Arial, and browsers round glyph
+ * positions, so the estimate must not be exact to the pixel.
+ */
+const SAFETY = 1.04;
+/** Width in em of a character the table does not cover (other scripts, emoji): as wide as the widest Latin letters. */
+const FALLBACK_WIDTH = 0.9;
+
+type Weight = keyof typeof METRIC_WIDTHS;
+const tables: Partial<Record<Weight, Map<string, number>>> = {};
+
+/** Advance widths of the slide font in em, per character. */
+function widthTable(weight: Weight): Map<string, number> {
+  return (tables[weight] ??= new Map([...METRIC_CHARS].map((ch, i) => [ch, METRIC_WIDTHS[weight][i] / 1000])));
 }
 
 interface TextOptions {
@@ -30,26 +40,36 @@ interface TextOptions {
   preLine?: boolean;
 }
 
+/** Width in px of `text` on one line at `size` px, from the slide font's real character widths. */
+export function textWidth(text: string, size: number, bold = false): number {
+  const table = widthTable(bold ? "bold" : "regular");
+  let em = 0;
+  for (const ch of text) em += table.get(ch) ?? FALLBACK_WIDTH;
+  return em * size * SAFETY;
+}
+
 /** Lines `text` wraps to in a box `width` px wide at `size` px. */
 export function textLines(text: string, size: number, width: number, { bold = false, preLine = false }: TextOptions = {}): number {
   if (!text.trim()) return 0;
-  const em = size * (bold ? 1.06 : 1);
-  const space = 0.3 * em;
+  const space = textWidth(" ", size, bold);
   let lines = 0;
   for (const paragraph of preLine ? text.split("\n") : [text]) {
     let used = 0;
     lines += 1;
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      let w = 0;
-      for (const ch of word) w += charWidth(ch) * em;
-      if (used > 0 && used + space + w <= width) {
-        used += space + w;
-        continue;
-      }
-      if (used > 0) lines += 1;
-      // A word wider than the box takes as many lines as it needs.
-      lines += Math.ceil(w / width) - 1;
-      used = w % width || width;
+      // Like the browser, a line may also break after a hyphen inside a word ("VPN-Gateway").
+      word.split(/(?<=-)(?=.)/).forEach((part, index) => {
+        const w = textWidth(part, size, bold);
+        const gap = index === 0 && used > 0 ? space : 0;
+        if (used > 0 && used + gap + w <= width) {
+          used += gap + w;
+          return;
+        }
+        if (used > 0) lines += 1;
+        // A part wider than the box takes as many lines as it needs.
+        lines += Math.ceil(w / width) - 1;
+        used = w % width || width;
+      });
     }
   }
   return lines;

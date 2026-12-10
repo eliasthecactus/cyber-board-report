@@ -12,7 +12,7 @@ export function ExportProgress({ state, onCancel }: { state: ExportState; onCanc
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[60] w-72 rounded-lg border border-slate-200 bg-white p-4 shadow-lg"
+      className="fixed bottom-4 right-4 z-[60] w-72 rounded-lg border border-slate-200 bg-card p-4 shadow-lg"
     >
       <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
         <Loader2 size={14} className="animate-spin" aria-hidden />

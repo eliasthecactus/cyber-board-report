@@ -6,6 +6,7 @@ import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, paginate, textLines } from "../pagination";
 import { palette } from "../palette";
+import { CARD_BODY, CARD_META, CARD_PAD, CARD_TITLE } from "../cardType";
 
 interface DomainSlideProps {
   report: Report;
@@ -26,12 +27,12 @@ export const trendIcon: Record<DomainTrend, LucideIcon> = {
 
 /** Estimated height of an item card in px: two columns, the text beside the trend icon. */
 export function domainItemHeight(item: DomainItem, showTrendLabel: boolean): number {
-  const width = (CONTENT_WIDTH - 12) / 2 - 32 - 28 - 12;
+  const width = (CONTENT_WIDTH - 12) / 2 - CARD_PAD * 2 - 28 - 12;
   const text =
-    textLines(item.text, 15, width, { bold: true }) * 20.625 +
-    (item.detail ? 2 + textLines(item.detail, 13, width) * 17.875 : 0) +
-    (showTrendLabel ? 4 + 16.5 : 0);
-  return 32 + Math.max(30, text);
+    textLines(item.text, CARD_TITLE.size, width, { bold: true }) * CARD_TITLE.line +
+    (item.detail ? 2 + textLines(item.detail, CARD_BODY.size, width) * CARD_BODY.line : 0) +
+    (showTrendLabel ? 4 + CARD_META.line : 0);
+  return CARD_PAD * 2 + Math.max(30, text);
 }
 
 /** The filled-in items on each of the section's slides. */
@@ -65,30 +66,25 @@ export default function DomainSlide({
       {shown.length === 0 ? (
         <p className="text-[15px] italic text-slate-400">{t(emptyKey)}</p>
       ) : (
-        <div className="flex h-full flex-col justify-center">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
             {shown.map((item) => {
               const TrendIcon = trendIcon[item.trend];
               return (
                 <div key={item.id} className="flex items-start gap-3 rounded-lg bg-slate-50 p-4">
                   <span
-                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white"
+                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-card"
                     style={{ color: palette.muted }}
                   >
                     <TrendIcon size={16} aria-hidden />
                   </span>
                   <div className="min-w-0">
-                    <p className="m-0 text-[15px] font-semibold leading-snug text-slate-900">
-                      {item.text}
-                    </p>
+                    <p className={CARD_TITLE.className}>{item.text}</p>
                     {item.detail && (
-                      <p className="m-0 mt-0.5 text-[13px] leading-snug text-slate-600">
-                        {item.detail}
-                      </p>
+                      <p className={`m-0 mt-0.5 ${CARD_BODY.className}`}>{item.detail}</p>
                     )}
                     {showTrendLabel && (
                       <p
-                        className="m-0 mt-1 text-[11px] font-bold uppercase tracking-wider"
+                        className={`mt-1 ${CARD_META.className}`}
                         style={{ color: palette.muted }}
                       >
                         {t(`trend.${item.trend}`)}
@@ -98,7 +94,6 @@ export default function DomainSlide({
                 </div>
               );
             })}
-          </div>
         </div>
       )}
     </SlideFrame>

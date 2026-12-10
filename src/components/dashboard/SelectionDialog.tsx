@@ -54,7 +54,7 @@ export function SelectionDialog({
             <label className={`flex items-center gap-3 ${row.available ? "cursor-pointer" : ""}`}>
               <input
                 type="checkbox"
-                className="h-4 w-4 shrink-0 accent-primary"
+                className="h-4 w-4 shrink-0 accent-primary-ink"
                 checked={row.available && selection[row.key]}
                 disabled={!row.available}
                 onChange={(e) => onChange({ ...selection, [row.key]: e.target.checked })}

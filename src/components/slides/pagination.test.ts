@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paginate, textLines } from "./pagination";
+import { paginate, textLines, textWidth } from "./pagination";
 
 const layout = { height: 100, gap: 10, max: 10 };
 
@@ -41,5 +41,26 @@ describe("textLines", () => {
   it("keeps line breaks only for pre-line text", () => {
     expect(textLines("a\nb\nc", 14, 500)).toBe(1);
     expect(textLines("a\nb\nc", 14, 500, { preLine: true })).toBe(3);
+  });
+
+  it("measures with the font's real character widths", () => {
+    expect(textWidth("WWWW", 16)).toBeGreaterThan(2 * textWidth("iiii", 16));
+    expect(textWidth("Risiko", 16, true)).toBeGreaterThan(textWidth("Risiko", 16));
+    // Chrome sets this at 254 px in Noto Sans Display and 246 px in Arial; the estimate may be a little over, never under.
+    const width = textWidth("Informationssicherheitsbeauftragte", 16);
+    expect(width).toBeGreaterThan(254);
+    expect(width).toBeLessThan(270);
+  });
+
+  it("treats characters outside the Latin table as wide instead of ignoring them", () => {
+    expect(textWidth("日本語", 20)).toBeGreaterThan(50);
+  });
+
+  it("breaks after a hyphen inside a word, and splits a word wider than the box", () => {
+    const compound = "Sicherheitsverantwortlichen-Stellvertreterregelung";
+    const half = textWidth("Sicherheitsverantwortlichen-", 14) + 4;
+    expect(textLines(compound, 14, half)).toBe(2);
+    expect(textLines(compound.replace("-", ""), 14, half)).toBe(2);
+    expect(textLines("Donaudampfschifffahrtsgesellschaftskapitän", 14, 100)).toBeGreaterThanOrEqual(3);
   });
 });

@@ -92,7 +92,7 @@ export default function InitiativesEditor({
                       progress: Number(e.target.value),
                     })
                   }
-                  className="w-full accent-primary"
+                  className="w-full accent-primary-ink"
                 />
               </label>
 

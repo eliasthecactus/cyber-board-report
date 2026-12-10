@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import type { Report, ReportSection } from "@/types";
 import TitleSlide from "./slides/TitleSlide";
 import ExecutiveSummarySlide from "./slides/ExecutiveSummarySlide";
-import TopRisksSlide from "./slides/TopRisksSlide";
+import TopRisksSlide, { riskPages } from "./slides/TopRisksSlide";
 import ThreatLandscapeSlide from "./slides/ThreatLandscapeSlide";
 import KPISlide, { kpiPages } from "./slides/KPISlide";
 import KPIExplanationsSlide, { kpiExplanationPages, kpisToExplain } from "./slides/KPIExplanationsSlide";
@@ -14,7 +14,6 @@ import InitiativesSlide, { initiativePages } from "./slides/InitiativesSlide";
 import OutlookSlide, { outlookPages } from "./slides/OutlookSlide";
 import DecisionsSlide, { decisionPages } from "./slides/DecisionsSlide";
 import { domainPages } from "./slides/DomainSlide";
-import { SLIDE_LIMITS } from "./slideConstants";
 
 export type SlideId =
   | "title"
@@ -48,8 +47,6 @@ export interface SlideDefinition {
   isEmpty: (report: Report) => boolean;
   /** How many slides the section takes when its items do not fit on one; 1 when omitted. */
   pageCount?: (report: Report) => number;
-  /** Items in the section vs. how many fit, when the slide shows a subset. */
-  capacity?: (report: Report) => { total: number; max: number };
 }
 
 const filled = (items: { text: string }[]) => items.filter((item) => item.text.trim());
@@ -67,10 +64,7 @@ export const SLIDES: readonly SlideDefinition[] = [
     section: "topRisks",
     component: TopRisksSlide,
     isEmpty: (r) => r.topRisks.length === 0,
-    capacity: (r) => ({
-      total: r.topRisks.length,
-      max: r.showRiskMatrix ? SLIDE_LIMITS.risksWithMatrix : SLIDE_LIMITS.risksWithoutMatrix,
-    }),
+    pageCount: (r) => riskPages(r).length,
   },
   {
     id: "threatLandscape",

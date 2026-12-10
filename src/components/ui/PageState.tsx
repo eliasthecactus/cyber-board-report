@@ -17,7 +17,7 @@ export function PageMessage({ title }: { title: string }) {
   const t = useT();
   return (
     <main className="app-shell flex min-h-screen items-center justify-center p-6">
-      <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="w-full max-w-md rounded-xl border border-slate-200 bg-card p-6 shadow-sm">
         <h1 className="mb-3 text-xl font-bold text-slate-900">{title}</h1>
         <button className="cbr-btn cbr-btn-primary" onClick={() => navigateTo("/")}>
           {t("notFound.back")}

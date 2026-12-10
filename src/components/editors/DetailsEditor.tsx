@@ -108,7 +108,7 @@ export default function DetailsEditor({ data, onUpdate, presenterFallback }: Det
           type="checkbox"
           checked={data.hideEmptySlides}
           onChange={(e) => onUpdate({ hideEmptySlides: e.target.checked })}
-          className="h-4 w-4 shrink-0 accent-primary"
+          className="h-4 w-4 shrink-0 accent-primary-ink"
         />
         <span>
           <span className="block text-sm font-medium text-slate-700">{t("ed.details.hideEmpty")}</span>

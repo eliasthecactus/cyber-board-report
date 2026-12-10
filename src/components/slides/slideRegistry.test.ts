@@ -33,10 +33,11 @@ describe("visibleSlides", () => {
     expect(visibleSlides(report).map((slide) => slide.id)).toEqual(["title", "executiveSummary", "kpis"]);
   });
 
-  it("reports when there are more top risks than fit on their slide", () => {
+  it("continues the top risks on a further slide instead of leaving some out", () => {
     const report = normalizeReport({ topRisks: Array.from({ length: 6 }, (_, i) => ({ name: `R${i}` })) });
     const risks = SLIDES.find((slide) => slide.id === "topRisks");
-    expect(risks?.capacity?.(report)).toEqual({ total: 6, max: 4 });
+    expect(risks?.pageCount?.(report)).toBe(2);
+    expect(risks?.pageCount?.({ ...report, showRiskMatrix: false })).toBe(1);
   });
 });
 

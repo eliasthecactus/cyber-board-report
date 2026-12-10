@@ -35,7 +35,7 @@ export default function ExportDialog({
   return (
     <Modal title={title ?? t("export.title")} description={t("export.desc", { report: reportLabel })} onClose={onCancel}>
       {warnings.length > 0 && (
-        <div role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div role="status" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           <p className="mb-1 flex items-center gap-1.5 font-semibold">
             <AlertTriangle size={14} aria-hidden />
             {t("brief.warn.exportTitle")}
@@ -53,7 +53,7 @@ export default function ExportDialog({
             key={format}
             type="button"
             onClick={() => onChoose(format)}
-            className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary-ink"
             data-autofocus={index === 0 ? true : undefined}
           >
             <Icon size={18} className="shrink-0 text-slate-500" aria-hidden />

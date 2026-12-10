@@ -1,32 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Download,
   Edit2,
   LayoutTemplate,
   Loader2,
-  Plus,
-  RotateCcw,
-  Trash2,
   Undo2,
 } from "lucide-react";
-import type { Brief, BriefBlock, BriefBlockType, BriefSlide, BriefTheme, Report } from "@/types";
-import { BLOCKS, blockDefinition, blockHeading } from "@/components/brief/blockRegistry";
+import type { Brief, BriefBlock, BriefBlockType, BriefSlide, Report } from "@/types";
+import { blockDefinition, blockHeading } from "@/components/brief/blockRegistry";
 import { BlockProperties } from "@/components/brief/BlockProperties";
 import { BriefCanvas } from "@/components/brief/BriefCanvas";
 import { BriefSlideView } from "@/components/brief/BriefSlideView";
+import { BlockPalette } from "@/components/brief/studio/BlockPalette";
+import { BriefSettings } from "@/components/brief/studio/BriefSettings";
+import { SlideStrip } from "@/components/brief/studio/SlideStrip";
+import { panelClass } from "@/components/brief/studio/studioStyles";
 import ExportDialog from "@/components/export/ExportDialog";
 import { ExportProgress } from "@/components/export/ExportProgress";
 import { useReportExport, type ExportFormat } from "@/components/export/useReportExport";
-import { SlideStage } from "@/components/slides/SlideStage";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageMessage, PageSpinner } from "@/components/ui/PageState";
 import { Toast } from "@/components/ui/Toast";
 import { copyBriefFrom, createBlock, createDefaultBrief } from "@/lib/brief";
-import { BRIEF_THEMES, findPlacement, MAX_BRIEF_SLIDES } from "@/lib/briefGrid";
+import { findPlacement, MAX_BRIEF_SLIDES } from "@/lib/briefGrid";
 import { describeError } from "@/lib/errors";
 import { reportFileStem } from "@/lib/files";
 import { useT } from "@/lib/i18n";
@@ -45,8 +43,6 @@ interface BriefEditorPageProps {
 const UNDO_COALESCE_MS = 800;
 const UNDO_LIMIT = 50;
 const PDF_FORMATS: readonly ExportFormat[] = ["pdf-print", "pdf-image"];
-/** In the registry's order, which groups the blocks by topic. */
-const PALETTE = Object.keys(BLOCKS) as BriefBlockType[];
 
 type PendingConfirm = "reset" | "copy" | "deleteSlide";
 
@@ -56,16 +52,6 @@ function saveDotClass(state: SaveState): string {
   }
   return state === "error" ? "bg-red-400" : "bg-amber-400";
 }
-
-const panelClass = "rounded-2xl border border-white/[0.07] bg-white/[0.03]";
-const sectionLabelClass = "m-0 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/45";
-const fieldLabelClass = "text-xs font-medium text-white/55";
-
-/** Colours of the theme previews in the settings: page, tile, ink. */
-const THEME_PREVIEW: Record<BriefTheme, [string, string, string]> = {
-  midnight: ["#0a0e15", "#1a2330", "#f4f6f9"],
-  daylight: ["#eef1f5", "#ffffff", "#0e1420"],
-};
 
 const period = (report: Report) => `${report.quarter} ${report.year}`;
 
@@ -404,29 +390,7 @@ export default function BriefEditorPage({ reportId }: BriefEditorPageProps) {
         {header}
 
         <section className="mx-auto grid max-w-[1760px] grid-cols-1 gap-4 px-4 py-4 sm:px-5 lg:grid-cols-[208px_minmax(0,1fr)_272px]">
-          {/* Block palette */}
-          <aside className={`${panelClass} p-3 lg:sticky lg:top-[68px] lg:self-start`}>
-            <h2 className={sectionLabelClass}>{t("brief.blocks")}</h2>
-            <p className="mb-2.5 mt-1 text-xs leading-snug text-white/50">{t("brief.blocksHint")}</p>
-            <div className="grid grid-cols-2 gap-0.5 lg:grid-cols-1">
-              {PALETTE.map((type) => {
-                const { Icon, label } = BLOCKS[type];
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => addBlock(type)}
-                    className="group flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-left text-[13px] text-white/75 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-2 focus-visible:outline-white"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white/60 transition-colors group-hover:bg-white/[0.12] group-hover:text-white">
-                      <Icon size={14} aria-hidden />
-                    </span>
-                    <span className="min-w-0 leading-tight">{t(label)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
+          <BlockPalette onAdd={addBlock} />
 
           {/* Slide being edited, with the slide strip below */}
           <div className="flex min-w-0 flex-col gap-3">
@@ -444,77 +408,20 @@ export default function BriefEditorPage({ reportId }: BriefEditorPageProps) {
             />
             <p className="m-0 text-xs text-white/45">{t("brief.canvasHint")}</p>
 
-            <nav aria-label={t("brief.slides")} className="flex flex-wrap items-start gap-3">
-              {brief.slides.map((item, index) => (
-                <div key={item.id} className="w-48">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSlideIndex(index);
-                      setSelectedId(null);
-                    }}
-                    aria-current={index === slideIndex ? "true" : undefined}
-                    aria-label={t("brief.goToSlide", { number: index + 1 })}
-                    className={`block w-full overflow-hidden rounded-lg outline-offset-2 transition focus-visible:outline-2 focus-visible:outline-white ${
-                      index === slideIndex ? "ring-2 ring-white" : "opacity-70 ring-1 ring-white/10 hover:opacity-100"
-                    }`}
-                  >
-                    <span aria-hidden className="pointer-events-none block">
-                      <SlideStage mode="width">
-                        <BriefSlideView
-                          report={report}
-                          earlier={earlier}
-                          brief={brief}
-                          slideIndex={index}
-                          onOverflow={handleOverflow}
-                        />
-                      </SlideStage>
-                    </span>
-                  </button>
-                  <p className="m-0 mt-1.5 truncate text-xs text-white/60">
-                    <span className="mr-1.5 tabular-nums text-white/35">{index + 1}</span>
-                    {item.title}
-                  </p>
-                  {index === slideIndex && (
-                    <div className="mt-0.5 flex gap-0.5">
-                      <button
-                        className="cbr-btn cbr-btn-ghost cbr-btn-xs cbr-btn-icon"
-                        onClick={() => moveSlide(-1)}
-                        disabled={index === 0}
-                        aria-label={t("brief.moveSlideEarlier")}
-                        title={t("brief.moveSlideEarlier")}
-                      >
-                        <ChevronLeft size={14} aria-hidden />
-                      </button>
-                      <button
-                        className="cbr-btn cbr-btn-ghost cbr-btn-xs cbr-btn-icon"
-                        onClick={() => moveSlide(1)}
-                        disabled={index === brief.slides.length - 1}
-                        aria-label={t("brief.moveSlideLater")}
-                        title={t("brief.moveSlideLater")}
-                      >
-                        <ChevronRight size={14} aria-hidden />
-                      </button>
-                      <button
-                        className="cbr-btn cbr-btn-ghost cbr-btn-xs cbr-btn-icon"
-                        onClick={() => setPendingConfirm("deleteSlide")}
-                        disabled={brief.slides.length === 1}
-                        aria-label={t("brief.deleteSlide")}
-                        title={t("brief.deleteSlide")}
-                      >
-                        <Trash2 size={14} aria-hidden />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {brief.slides.length < MAX_BRIEF_SLIDES && (
-                <button className="cbr-btn cbr-btn-outline cbr-btn-sm mt-10" onClick={addSlide}>
-                  <Plus size={14} aria-hidden />
-                  {t("brief.addSlide")}
-                </button>
-              )}
-            </nav>
+            <SlideStrip
+              report={report}
+              earlier={earlier}
+              brief={brief}
+              slideIndex={slideIndex}
+              onSelect={(index) => {
+                setSlideIndex(index);
+                setSelectedId(null);
+              }}
+              onMove={moveSlide}
+              onDelete={() => setPendingConfirm("deleteSlide")}
+              onAdd={addSlide}
+              onOverflow={handleOverflow}
+            />
           </div>
 
           {/* Properties */}
@@ -534,109 +441,15 @@ export default function BriefEditorPage({ reportId }: BriefEditorPageProps) {
                 onDelete={() => handleDeleteBlock(selectedBlock.id)}
               />
             ) : (
-              <div className="flex flex-col gap-3">
-                <h2 className={sectionLabelClass}>
-                  {t("brief.settings.slide")}
-                </h2>
-                <label className="flex flex-col gap-1">
-                  <span className={fieldLabelClass}>{t("brief.settings.slideTitle")}</span>
-                  <input
-                    type="text"
-                    className="form-input form-input-sm"
-                    value={slide.title}
-                    onChange={(event) => {
-                      const title = event.target.value;
-                      changeSlide(slideIndex, (current) => ({ ...current, title }));
-                    }}
-                  />
-                </label>
-
-                <h2 className={`${sectionLabelClass} mt-3`}>{t("brief.settings.brief")}</h2>
-                <fieldset className="m-0 border-0 p-0">
-                  <legend className={`mb-1 p-0 ${fieldLabelClass}`}>{t("brief.settings.theme")}</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    {BRIEF_THEMES.map((theme) => {
-                      const [page, tile, ink] = THEME_PREVIEW[theme];
-                      return (
-                        <label
-                          key={theme}
-                          className={`cursor-pointer rounded-xl border p-1.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white ${
-                            brief.theme === theme ? "border-white" : "border-white/10 hover:border-white/30"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="brief-theme"
-                            className="sr-only"
-                            checked={brief.theme === theme}
-                            onChange={() => changeBrief((current) => ({ ...current, theme }))}
-                          />
-                          <span
-                            aria-hidden
-                            className="mb-1.5 flex h-11 items-end gap-1 rounded-lg p-1.5"
-                            style={{ backgroundColor: page }}
-                          >
-                            <span className="h-full flex-1 rounded" style={{ backgroundColor: tile }} />
-                            <span className="h-3/5 flex-1 rounded" style={{ backgroundColor: ink }} />
-                          </span>
-                          <span className="block px-0.5 text-xs font-medium text-white">{t(`brief.theme.${theme}`)}</span>
-                          <span className="block px-0.5 text-[11px] text-white/50">{t(`brief.theme.${theme}Hint`)}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-                <label className="flex flex-col gap-1">
-                  <span className={fieldLabelClass}>{t("brief.settings.audience")}</span>
-                  <input
-                    type="text"
-                    className="form-input form-input-sm"
-                    value={brief.audience}
-                    onChange={(event) => {
-                      const audience = event.target.value;
-                      changeBrief((current) => ({ ...current, audience }));
-                    }}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className={fieldLabelClass}>{t("brief.settings.title")}</span>
-                  <input
-                    type="text"
-                    className="form-input form-input-sm"
-                    placeholder={t("brief.defaultTitle")}
-                    value={brief.title}
-                    onChange={(event) => {
-                      const title = event.target.value;
-                      changeBrief((current) => ({ ...current, title }));
-                    }}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className={fieldLabelClass}>{t("brief.settings.footerNote")}</span>
-                  <input
-                    type="text"
-                    className="form-input form-input-sm"
-                    value={brief.footerNote}
-                    onChange={(event) => {
-                      const footerNote = event.target.value;
-                      changeBrief((current) => ({ ...current, footerNote }));
-                    }}
-                  />
-                </label>
-
-                <div className="mt-3 flex flex-col items-start gap-1">
-                  {prior && canCopy && (
-                    <button className="cbr-btn cbr-btn-ghost cbr-btn-sm" onClick={() => setPendingConfirm("copy")}>
-                      <Copy size={14} aria-hidden />
-                      {t("brief.settings.copy", { period: period(prior) })}
-                    </button>
-                  )}
-                  <button className="cbr-btn cbr-btn-ghost cbr-btn-sm" onClick={() => setPendingConfirm("reset")}>
-                    <RotateCcw size={14} aria-hidden />
-                    {t("brief.settings.reset")}
-                  </button>
-                </div>
-              </div>
+              <BriefSettings
+                brief={brief}
+                slide={slide}
+                copyFrom={prior && canCopy ? period(prior) : null}
+                onSlideChange={(patch) => changeSlide(slideIndex, (current) => ({ ...current, ...patch }))}
+                onBriefChange={(patch) => changeBrief((current) => ({ ...current, ...patch }))}
+                onCopy={() => setPendingConfirm("copy")}
+                onReset={() => setPendingConfirm("reset")}
+              />
             )}
           </aside>
         </section>

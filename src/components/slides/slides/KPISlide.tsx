@@ -1,8 +1,9 @@
 import type { KPI, Report } from "@/types";
 import { TrendingUp, TrendingDown, Minus, BarChart3 } from "lucide-react";
-import { LineChart, Line, XAxis, CartesianGrid, ReferenceLine } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine } from "recharts";
 import { useT } from "@/lib/i18n";
 import { periodLabel } from "@/lib/reportFactory";
+import { periodRank } from "@/lib/kpiHistory";
 import { SlideFrame } from "../SlideFrame";
 import { FixedChart } from "../FixedChart";
 import { SLIDE_LIMITS, useAccent } from "../slideConstants";
@@ -34,11 +35,6 @@ export function trendColors(kpi: KPI): { fg: string; bg: string } {
   return isTrendGood(kpi) ? { fg: palette.good, bg: palette.goodBg } : { fg: palette.bad, bg: palette.badBg };
 }
 
-function periodRank(label: string): number {
-  const match = label.match(/Q(\d)-?(\d{4})/);
-  return match ? Number(match[2]) * 10 + Number(match[1]) : 0;
-}
-
 /** History sorted by period, plus the current value when it isn't recorded yet. */
 export function kpiSeries(kpi: KPI, report: Report): { quarter: string; value: number }[] {
   const history = [...kpi.historicalData].sort((a, b) => periodRank(a.quarter) - periodRank(b.quarter));
@@ -47,6 +43,28 @@ export function kpiSeries(kpi: KPI, report: Report): { quarter: string; value: n
     ? history
     : [...history, { quarter: currentLabel, value: kpi.value }];
 }
+
+/** A value with its unit: "5%", "4 h". */
+export function kpiValueLabel(value: number, unit: string): string {
+  const u = unit.trim();
+  return !u ? String(value) : u === "%" ? `${value}%` : `${value} ${u}`;
+}
+
+/**
+ * The value range the trend line is drawn in: the series and the target with
+ * some air around them. Starting at zero instead would flatten most KPIs into
+ * a straight line.
+ */
+export function kpiDomain(values: readonly number[], target?: number): [number, number] {
+  const all = target === undefined ? values : [...values, target];
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  const pad = max > min ? (max - min) * 0.15 : Math.abs(max) * 0.1 || 1;
+  return [min - pad, max + pad];
+}
+
+/** Height of the trend line in a KPI tile. */
+export const KPI_CHART_HEIGHT = 112;
 
 interface KpiTileProps {
   kpi: KPI;
@@ -79,26 +97,29 @@ export function KpiTile({ kpi, report, showChart = true, showTarget = true }: Kp
         <span className="text-[14px] text-slate-500">{kpi.unit}</span>
         {showTarget && kpi.targetValue !== undefined && (
           <span className="ml-auto self-center text-[12px] text-slate-500">
-            {t("slide.kpi.target", { value: kpi.targetValue })}
+            {t("slide.kpi.target", { value: kpiValueLabel(kpi.targetValue, kpi.unit) })}
           </span>
         )}
       </div>
       {showChart && plotData.length >= 2 && (
         <div className="mt-auto">
-          <FixedChart height={60}>
+          <FixedChart height={KPI_CHART_HEIGHT}>
             {(width) => (
               <LineChart
                 width={width}
-                height={60}
+                height={KPI_CHART_HEIGHT}
                 data={plotData}
-                margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+                margin={{ top: 6, right: 2, left: 2, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={palette.border} vertical={false} />
                 <XAxis
                   dataKey="quarter"
                   tick={{ fontSize: 9, fill: palette.faint }}
                   interval="preserveStartEnd"
+                  // Room for half a label at both ends: the image PDF cuts off what leaves the chart.
+                  padding={{ left: 20, right: 20 }}
                 />
+                <YAxis hide domain={kpiDomain(plotData.map((p) => p.value), kpi.targetValue)} />
                 {kpi.targetValue !== undefined && (
                   <ReferenceLine
                     y={kpi.targetValue}

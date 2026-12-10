@@ -78,7 +78,7 @@ export function SlideFrame({
     return (
       <div
         style={rootStyle}
-        className="relative flex flex-col bg-white px-[72px] py-[56px] text-slate-800"
+        className="relative flex flex-col bg-card px-[72px] py-[56px] text-slate-800"
       >
         <div className="flex items-start justify-between">
           <div className="h-[3px] w-16 rounded-full" style={{ backgroundColor: accent.fill }} />
@@ -95,7 +95,7 @@ export function SlideFrame({
   return (
     <div
       style={rootStyle}
-      className="relative flex flex-col bg-white px-[72px] py-[48px] text-slate-800"
+      className="relative flex flex-col bg-card px-[72px] py-[48px] text-slate-800"
     >
       <header className="flex items-center justify-between gap-6 mb-5">
         <div className="flex items-center gap-3">

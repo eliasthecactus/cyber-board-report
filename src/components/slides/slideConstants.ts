@@ -9,9 +9,8 @@ export const SLIDE_WIDTH = 1280;
 export const SLIDE_HEIGHT = 720;
 
 /**
- * The most items of a section on one slide. Top risks are a selection that
- * stays on one slide; other sections continue on further slides, earlier when
- * long texts fill a slide first (see pagination.ts).
+ * The most items of a section on one slide. Sections with more continue on
+ * further slides, earlier when long texts fill a slide first (see pagination.ts).
  */
 export const SLIDE_LIMITS = {
   risksWithMatrix: 4,

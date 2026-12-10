@@ -4,8 +4,9 @@ import { AlertTriangle, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
+import { CONTENT_HEIGHT, paginate } from "../pagination";
 import { levelColor, riskStatColor, riskTrendColor } from "../palette";
-import { RiskMatrix } from "../RiskMatrix";
+import { RiskMatrix, RiskNumber } from "../RiskMatrix";
 
 /** Fixed line height of a risk description, so the lines that fit can be counted exactly. */
 const DESCRIPTION_LINE_PX = 21;
@@ -41,6 +42,7 @@ function FittedDescription({ text }: { text: string }) {
 
 interface TopRisksSlideProps {
   report: Report;
+  page: number;
 }
 
 const severityRank: Record<Level, number> = { low: 1, medium: 2, high: 3, critical: 4 };
@@ -49,10 +51,27 @@ export function riskScore(risk: Risk): number {
   return severityRank[risk.likelihood] + severityRank[risk.businessImpact];
 }
 
-/** Highest-severity risks first, always filled up to the slide's capacity. */
-export function risksForSlide(report: Report): Risk[] {
-  const max = report.showRiskMatrix ? SLIDE_LIMITS.risksWithMatrix : SLIDE_LIMITS.risksWithoutMatrix;
-  return [...report.topRisks].sort((a, b) => riskScore(b) - riskScore(a)).slice(0, max);
+/** All risks, highest severity first. A risk's place in this list is its number on the slides and in the matrix. */
+export function rankedRisks(report: Report): Risk[] {
+  return [...report.topRisks].sort((a, b) => riskScore(b) - riskScore(a));
+}
+
+/** How many risk cards one slide holds, and in how many columns. */
+export function riskLayout(report: Report): { max: number; columns: number } {
+  return report.showRiskMatrix
+    ? { max: SLIDE_LIMITS.risksWithMatrix, columns: 1 }
+    : { max: SLIDE_LIMITS.risksWithoutMatrix, columns: 2 };
+}
+
+/** The risks on each of the section's slides: a fixed grid of cards, so only their number counts. */
+export function riskPages(report: Report): Risk[][] {
+  return paginate(rankedRisks(report), () => 0, { height: CONTENT_HEIGHT, gap: 0, max: riskLayout(report).max });
+}
+
+/** Rows of cards on a slide. Once the risks take several slides, every slide keeps the full grid so the cards stay the same size. */
+export function riskRows(report: Report, shown: number): number {
+  const { max, columns } = riskLayout(report);
+  return Math.ceil((report.topRisks.length > max ? max : shown) / columns);
 }
 
 /** The counts shown in the stats bar. */
@@ -64,11 +83,12 @@ export function riskStats(report: Report): { critical: number; worsening: number
   };
 }
 
-export default function TopRisksSlide({ report }: TopRisksSlideProps) {
+export default function TopRisksSlide({ report, page }: TopRisksSlideProps) {
   const t = useT();
-  const shownRisks = risksForSlide(report);
-  const columns = report.showRiskMatrix ? 1 : 2;
-  const rows = Math.ceil(shownRisks.length / columns);
+  const ranked = rankedRisks(report);
+  const shownRisks = riskPages(report)[page] ?? [];
+  const { columns } = riskLayout(report);
+  const rows = riskRows(report, shownRisks.length);
   // Likelihood and impact only when the cards are tall enough to keep room for the description.
   const showLevels = rows <= 2;
 
@@ -118,8 +138,9 @@ export default function TopRisksSlide({ report }: TopRisksSlideProps) {
                   const TrendIcon = risk.trend === "worsening" ? ArrowUp : risk.trend === "stable" ? Minus : ArrowDown;
                   return (
                     <div key={risk.id} className="flex min-h-0 flex-col rounded-lg bg-slate-50 px-4 py-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="m-0 min-w-0 truncate text-[16px] font-semibold text-slate-900">{risk.name}</h4>
+                      <div className="flex items-start gap-2">
+                        <RiskNumber value={ranked.indexOf(risk) + 1} />
+                        <h4 className="m-0 min-w-0 flex-1 truncate text-[16px] font-semibold text-slate-900">{risk.name}</h4>
                         <TrendIcon size={18} className="mt-0.5 shrink-0" style={{ color: riskTrendColor[risk.trend] }} aria-hidden />
                       </div>
                       {showLevels && (
@@ -147,7 +168,7 @@ export default function TopRisksSlide({ report }: TopRisksSlideProps) {
                 <h3 className="m-0 text-[13px] font-bold uppercase tracking-wider text-slate-400">
                   {t("slide.risks.distribution")}
                 </h3>
-                <RiskMatrix risks={report.topRisks} />
+                <RiskMatrix risks={ranked} />
               </div>
             )}
           </div>

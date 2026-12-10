@@ -3,6 +3,7 @@ import { Download, FileJson, HardDrive, Plus, Settings, Upload } from "lucide-re
 import type { Report } from "@/types";
 import { downloadJson, readJsonFile, reportFileStem } from "@/lib/files";
 import { cloneReport, createEmptyReport } from "@/lib/reportFactory";
+import { carryKpiHistory } from "@/lib/kpiHistory";
 import { navigateTo } from "@/lib/navigation";
 import { describeError } from "@/lib/errors";
 import { useT } from "@/lib/i18n";
@@ -109,7 +110,10 @@ export default function DashboardPage() {
       const { report } = quarterDialog;
       setBusyReportId(report.id);
       if (quarterDialog.mode === "duplicate") {
-        await saveReport({ ...cloneReport(report, profile.displayName), quarter, year });
+        const copy = { ...cloneReport(report, profile.displayName), quarter, year };
+        // In a later quarter the source's KPI values are history: record them so the trend lines continue.
+        copy.kpis = carryKpiHistory(copy.kpis, copy, reports).kpis;
+        await saveReport(copy);
         setToast({ message: t("dashboard.duplicated", { quarter, year }) });
       } else {
         await saveReport({ ...report, quarter, year, updatedAt: new Date().toISOString() });
@@ -122,6 +126,20 @@ export default function DashboardPage() {
       return describeError(t, error);
     } finally {
       setBusyReportId(null);
+    }
+  };
+
+  /** Fills an empty dashboard with the invented reports from lib/demoData. */
+  const loadDemo = async () => {
+    try {
+      const { createDemoReports } = await import("@/lib/demoData");
+      for (const report of createDemoReports(settings.language, profile?.displayName ?? "")) {
+        await saveReport(report);
+      }
+      setReports(await listReports());
+      setToast({ message: t("dashboard.demoLoaded") });
+    } catch (error) {
+      showError(error);
     }
   };
 
@@ -247,7 +265,7 @@ export default function DashboardPage() {
   return (
     <main className="app-shell min-h-screen">
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <span className="text-lg font-bold text-slate-900">{t("dashboard.brand")}</span>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -282,12 +300,7 @@ export default function DashboardPage() {
       {/* Content */}
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">{t("dashboard.heading")}</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {t("dashboard.signedInAs", { name: profile?.displayName || "Local User" })}
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold text-slate-900">{t("dashboard.heading")}</h1>
           <button className="cbr-btn cbr-btn-primary" onClick={() => setQuarterDialog({ mode: "create" })}>
             <Plus size={16} aria-hidden />
             {t("dashboard.createReport")}
@@ -299,7 +312,7 @@ export default function DashboardPage() {
         )}
 
         {reports.length === 0 ? (
-          <section className="rounded-xl border-2 border-dashed border-slate-200 bg-white p-10 text-center">
+          <section className="rounded-xl border-2 border-dashed border-slate-200 bg-card p-10 text-center">
             <FileJson className="mx-auto mb-3 text-slate-300" size={40} aria-hidden />
             <h2 className="text-lg font-semibold text-slate-700">{t("dashboard.noReports")}</h2>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -312,6 +325,12 @@ export default function DashboardPage() {
                 {t("dashboard.importBackup")}
               </button>
             </div>
+            <p className="mx-auto mt-6 max-w-md text-sm text-slate-500">
+              {t("dashboard.demoHint")}{" "}
+              <button className="font-semibold text-primary-ink underline-offset-2 hover:underline" onClick={() => void loadDemo()}>
+                {t("dashboard.loadDemo")}
+              </button>
+            </p>
           </section>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

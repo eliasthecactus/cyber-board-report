@@ -144,7 +144,7 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
   return (
     <main className="app-shell min-h-screen">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -194,7 +194,7 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
       <section className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
         <div className="flex flex-col gap-5">
           <section
-            className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+            className="overflow-hidden rounded-xl border border-slate-200 bg-card shadow-sm"
             aria-label={t("slidesView.slideOf", { current: currentSlide + 1, total: totalSlides })}
           >
             <SlideStage mode="width">
@@ -203,7 +203,7 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
           </section>
 
           {/* Slide navigation */}
-          <nav className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={t("slidesView.navigation")}>
+          <nav className="rounded-xl border border-slate-200 bg-card p-4 shadow-sm" aria-label={t("slidesView.navigation")}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <span className="text-sm font-medium text-slate-600">
                 {t("slidesView.slideOf", { current: currentSlide + 1, total: totalSlides })}
@@ -211,7 +211,7 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
               <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-primary"
+                  className="h-4 w-4 accent-primary-ink"
                   checked={report.hideEmptySlides}
                   onChange={(e) => void toggleHideEmpty(e.target.checked)}
                 />
@@ -227,8 +227,8 @@ export default function SlidesViewerPage({ reportId }: SlidesViewerPageProps) {
                   aria-label={t("slidesView.goTo", { number: index + 1 })}
                   className={`h-8 min-w-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                     index === currentSlide
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                      ? "border-primary-ink bg-primary text-primary-foreground"
+                      : "border-slate-200 bg-card text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                   }`}
                 >
                   {index + 1}

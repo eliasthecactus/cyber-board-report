@@ -53,7 +53,7 @@ export default function App() {
         </div>
       )}
       {storageError !== null && (
-        <div role="alert" className="flex items-start gap-2 bg-red-600 px-4 py-2 text-sm text-white">
+        <div role="alert" className="flex items-start gap-2 bg-destructive px-4 py-2 text-sm text-white">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
           {describeError(t, storageError)}
         </div>

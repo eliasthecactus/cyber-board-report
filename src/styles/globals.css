@@ -2,31 +2,74 @@
 
 /* ── Corporate design tokens ─────────────────────────────────────────────── */
 
+/*
+ * Every colour that differs between the light and the dark look is a
+ * light-dark() pair, resolved by the `color-scheme` of the element using it.
+ * So the app follows the chosen look, while slides, exports and print stay
+ * light simply by setting `color-scheme: light` on their root (.slide-surface).
+ */
 @theme {
-  --color-background: #f8fafc;
-  --color-foreground: #0f172a;
-  --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #0f172a;
+  --color-background: light-dark(#f8fafc, #0b1220);
+  --color-foreground: light-dark(#0f172a, #f1f5f9);
+  --color-card: light-dark(#ffffff, #111a2c);
+  --color-card-foreground: var(--color-foreground);
+  --color-popover: var(--color-card);
+  --color-popover-foreground: var(--color-foreground);
   --color-primary: #1e3a5f;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #f1f5f9;
-  --color-secondary-foreground: #334155;
-  --color-muted: #f1f5f9;
-  --color-muted-foreground: #64748b;
-  --color-accent: #f1f5f9;
-  --color-accent-foreground: #0f172a;
+  /* The brand colour for text, borders and focus rings: adjusted to stay readable on the page. */
+  --color-primary-ink: light-dark(var(--primary-ink-light, #1e3a5f), var(--primary-ink-dark, #8fb4e6));
+  --color-secondary: light-dark(#f1f5f9, #1c2942);
+  --color-secondary-foreground: light-dark(#334155, #cbd5e1);
+  --color-muted: var(--color-secondary);
+  --color-muted-foreground: light-dark(#64748b, #94a3b8);
+  --color-accent: var(--color-secondary);
+  --color-accent-foreground: var(--color-foreground);
   --color-destructive: #dc2626;
   --color-destructive-foreground: #ffffff;
-  --color-border: #e2e8f0;
-  --color-input: #cbd5e1;
-  --color-ring: #1e3a5f;
+  --color-border: light-dark(#e2e8f0, #2a3852);
+  --color-input: light-dark(#cbd5e1, #3b4b68);
+  --color-ring: var(--color-primary-ink);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.625rem;
   --radius-xl: 0.75rem;
   --font-heading: "Noto Sans Display", system-ui, sans-serif;
+
+  /* Neutrals: in the dark look the scale runs the other way. */
+  --color-slate-50: light-dark(#f8fafc, #17223a);
+  --color-slate-100: light-dark(#f1f5f9, #1c2942);
+  --color-slate-200: light-dark(#e2e8f0, #2a3852);
+  --color-slate-300: light-dark(#cbd5e1, #3b4b68);
+  --color-slate-400: light-dark(#94a3b8, #7486a3);
+  --color-slate-500: light-dark(#64748b, #94a3b8);
+  --color-slate-600: light-dark(#475569, #b4c0d3);
+  --color-slate-700: light-dark(#334155, #cbd5e1);
+  --color-slate-800: light-dark(#1e293b, #e2e8f0);
+  --color-slate-900: light-dark(#0f172a, #f1f5f9);
+
+  /* Tinted notes and states: pale fills become deep ones, dark text becomes pale. */
+  --color-blue-50: light-dark(#eff6ff, #13233f);
+  --color-blue-200: light-dark(#bfdbfe, #1e3a6b);
+  --color-blue-700: light-dark(#1d4ed8, #93c5fd);
+  --color-blue-800: light-dark(#1e40af, #bfdbfe);
+  --color-amber-50: light-dark(#fffbeb, #2b1f0a);
+  --color-amber-200: light-dark(#fde68a, #5c4310);
+  --color-amber-700: light-dark(#b45309, #fbbf24);
+  --color-amber-800: light-dark(#92400e, #fcd34d);
+  --color-emerald-50: light-dark(#ecfdf5, #0c2a22);
+  --color-emerald-100: light-dark(#d1fae5, #10362b);
+  --color-emerald-200: light-dark(#a7f3d0, #17513f);
+  --color-emerald-300: light-dark(#6ee7b7, #1f6a52);
+  --color-emerald-700: light-dark(#047857, #6ee7b7);
+  --color-red-50: light-dark(#fef2f2, #2d1416);
+  --color-red-200: light-dark(#fecaca, #5f1f23);
+  --color-red-500: light-dark(#ef4444, #f87171);
+  --color-red-600: light-dark(#dc2626, #f87171);
+  --color-red-700: light-dark(#b91c1c, #fca5a5);
+  --color-rose-50: light-dark(#fff1f2, #2d1418);
+  --color-rose-200: light-dark(#fecdd3, #5f1f2b);
+  --color-rose-800: light-dark(#9f1239, #fda4af);
 }
 
 /* The board brief's colours are set per theme on its root element, see brief/theme.ts. */
@@ -43,20 +86,13 @@
 
 /* ── Fonts ────────────────────────────────────────────────────────────────── */
 
+/* Latin subset with the weight axis, built by scripts/build-fonts.py; other scripts fall
+   back to a system font. There is no italic cut: the browser slants the upright one. */
 @font-face {
   font-family: "Noto Sans Display";
-  src: url("../assets/fonts/NotoSansDisplay.ttf") format("truetype");
+  src: url("../assets/fonts/NotoSansDisplay-latin.woff2") format("woff2");
   font-weight: 100 900;
-  font-stretch: 62.5% 100%;
   font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Noto Sans Display";
-  src: url("../assets/fonts/NotoSansDisplay-Italic.ttf") format("truetype");
-  font-weight: 100 900;
-  font-stretch: 62.5% 100%;
-  font-style: italic;
   font-display: swap;
 }
 
@@ -72,9 +108,23 @@
 /* ── Base ─────────────────────────────────────────────────────────────────── */
 
 :root {
-  color-scheme: light;
+  /* "System" follows the device; the setting pins one look via data-theme (see lib/appearance.ts). */
+  color-scheme: light dark;
   --font-display: "Noto Sans Display", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Slides are documents: they look the same whatever the app's look is. */
+.slide-surface,
+.print-root {
+  color-scheme: light;
 }
 
 html,
@@ -118,7 +168,7 @@ textarea {
     width: 100%;
     border-radius: 0.5rem;
     border: 1px solid var(--color-border);
-    background: white;
+    background: var(--color-card);
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     line-height: 1.25rem;
@@ -128,8 +178,8 @@ textarea {
   }
   .form-input:focus {
     outline: none;
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 10%, transparent);
+    border-color: var(--color-primary-ink);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-ink) 14%, transparent);
   }
   .form-input:disabled {
     opacity: 0.5;
@@ -178,6 +228,8 @@ textarea {
 .cbr-btn-primary {
   background: var(--color-primary);
   color: var(--color-primary-foreground);
+  /* On a dark page a deep brand colour needs an edge to stand out. */
+  border-color: light-dark(transparent, rgb(255 255 255 / 0.16));
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06);
 }
 .cbr-btn-primary:hover {
@@ -185,7 +237,7 @@ textarea {
 }
 .cbr-btn-outline {
   border-color: var(--color-border);
-  background: white;
+  background: var(--color-card);
   color: var(--color-foreground);
   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
 }
@@ -201,12 +253,12 @@ textarea {
   color: var(--color-foreground);
 }
 .cbr-btn-danger {
-  background: #fef2f2;
-  color: #dc2626;
-  border-color: #fecaca;
+  background: var(--color-red-50);
+  color: var(--color-red-600);
+  border-color: var(--color-red-200);
 }
 .cbr-btn-danger:hover {
-  background: #fee2e2;
+  background: light-dark(#fee2e2, #3a191c);
 }
 .cbr-btn-success {
   background: #059669;
@@ -327,6 +379,7 @@ textarea {
 
   html.printing-slides,
   html.printing-slides body {
+    color-scheme: light;
     min-width: 0;
     min-height: 0;
     background: white;

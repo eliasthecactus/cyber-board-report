@@ -1,14 +1,30 @@
 import type { Level, Risk } from "@/types";
 import { useT } from "@/lib/i18n";
-import { matrixCell, matrixTone } from "./palette";
+import { matrixCell, matrixTone, palette } from "./palette";
 
 export const LEVELS: Level[] = ["low", "medium", "high", "critical"];
 
+/** Likelihood rows from top to bottom: the highest on top, so the worst corner is the top right. */
+export const MATRIX_ROWS: Level[] = [...LEVELS].reverse();
+
+/** The number a risk carries on its card and in the matrix. */
+export function RiskNumber({ value, color = palette.text }: { value: number; color?: string }) {
+  return (
+    <span
+      className="mt-px flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full px-1 text-[12px] font-bold tabular-nums text-white"
+      style={{ backgroundColor: color }}
+    >
+      {value}
+    </span>
+  );
+}
+
 interface RiskMatrixProps {
+  /** In the order of their numbers: the first risk is number 1. */
   risks: readonly Risk[];
 }
 
-/** Likelihood × impact heat map with the number of risks per cell; the cells grow to fill the parent's height. */
+/** Likelihood × impact heat map with each risk's number in its cell; the cells grow to fill the parent's height. */
 export function RiskMatrix({ risks }: RiskMatrixProps) {
   const t = useT();
   const headers = [
@@ -36,21 +52,24 @@ export function RiskMatrix({ risks }: RiskMatrixProps) {
               {header}
             </div>
           ))}
-          {LEVELS.map((likelihood, row) => (
+          {MATRIX_ROWS.map((likelihood) => (
             <div key={likelihood} className="contents">
               <div className="flex items-center justify-end pr-1 text-[11px] font-bold uppercase text-slate-400">
-                {headers[row].charAt(0).toUpperCase()}
+                {headers[LEVELS.indexOf(likelihood)].charAt(0).toUpperCase()}
               </div>
               {LEVELS.map((impact) => {
-                const count = risks.filter((r) => r.likelihood === likelihood && r.businessImpact === impact).length;
                 const tone = matrixCell[matrixTone(likelihood, impact)];
                 return (
                   <div
                     key={`${likelihood}-${impact}`}
-                    className="flex items-center justify-center rounded text-[18px] font-semibold"
-                    style={{ backgroundColor: tone.bg, color: tone.fg }}
+                    className="flex min-h-0 flex-wrap content-center items-center justify-center gap-1 overflow-hidden rounded p-1"
+                    style={{ backgroundColor: tone.bg }}
                   >
-                    {count || ""}
+                    {risks.map(
+                      (risk, index) =>
+                        risk.likelihood === likelihood &&
+                        risk.businessImpact === impact && <RiskNumber key={risk.id} value={index + 1} color={tone.fg} />,
+                    )}
                   </div>
                 );
               })}

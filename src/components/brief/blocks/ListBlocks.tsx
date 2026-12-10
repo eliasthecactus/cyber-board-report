@@ -3,7 +3,7 @@ import type { DomainTrend, InitiativeStatus, KPI, Report } from "@/types";
 import { useT } from "@/lib/i18n";
 import { withAlpha } from "@/lib/color";
 import { isOffTarget, selectIncidents, selectInitiatives, selectKpis } from "@/lib/briefMetrics";
-import { kpiSeries } from "@/components/slides/slides/KPISlide";
+import { kpiSeries, kpiValueLabel } from "@/components/slides/slides/KPISlide";
 import { Sparkline, StackedBar } from "../charts";
 import { statusTone, useBriefTheme } from "../theme";
 import { LevelPill, More, NoData, Pill, type BlockProps } from "./shared";
@@ -28,7 +28,7 @@ function KpiCard({ kpi, report, showChart, showTarget }: { kpi: KPI; report: Rep
           </p>
           {showTarget && hasTarget && (
             <p className="m-0 mt-1 text-[10.5px] leading-none text-brief-muted">
-              {t("slide.kpi.target", { value: kpi.targetValue ?? "" })}
+              {t("slide.kpi.target", { value: kpiValueLabel(kpi.targetValue ?? 0, kpi.unit) })}
             </p>
           )}
         </div>

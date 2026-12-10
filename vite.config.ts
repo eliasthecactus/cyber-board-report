@@ -109,6 +109,10 @@ export default defineConfig({
     },
   },
   build: {
+    // The first browsers with light-dark(), which the light and dark looks are built on
+    // (globals.css). An older target would compile it to a fallback that cannot be
+    // switched back to light for the slides inside a dark app.
+    cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5"],
     outDir: "dist",
     emptyOutDir: true,
   },

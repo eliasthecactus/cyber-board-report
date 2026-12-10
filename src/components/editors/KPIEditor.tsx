@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { History, Trash2, X } from "lucide-react";
 import type { KPI, TrendDirection } from "@/types";
 import { createId, periodLabel } from "@/lib/reportFactory";
 import { useT } from "@/lib/i18n";
@@ -12,6 +12,8 @@ interface KPIEditorProps {
   /** The open report's quarter ("Q1") and year: its value is the KPI's current value. */
   reportQuarter: string;
   reportYear: number;
+  /** The KPIs with the history points earlier reports hold and these lack, and how many those are. */
+  carried: { kpis: KPI[]; added: number };
   /** Adds a slide explaining each KPI before the KPI slide. */
   explainKpis: boolean;
   onExplainKpisChange: (value: boolean) => void;
@@ -22,6 +24,7 @@ export default function KPIEditor({
   onUpdate,
   reportQuarter,
   reportYear,
+  carried,
   explainKpis,
   onExplainKpisChange,
 }: KPIEditorProps) {
@@ -59,13 +62,26 @@ export default function KPIEditor({
           type="checkbox"
           checked={explainKpis}
           onChange={(e) => onExplainKpisChange(e.target.checked)}
-          className="h-4 w-4 shrink-0 accent-primary"
+          className="h-4 w-4 shrink-0 accent-primary-ink"
         />
         <span>
           <span className="block text-sm font-medium text-slate-700">{t("ed.kpi.explainLabel")}</span>
           <span className="block text-xs text-slate-500">{t("ed.kpi.explainDesc")}</span>
         </span>
       </label>
+
+      {carried.added > 0 && (
+        <div
+          role="note"
+          className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800"
+        >
+          <History size={16} className="shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">{t("ed.kpi.carryHint", { count: carried.added })}</span>
+          <button onClick={() => onUpdate(carried.kpis)} className="cbr-btn cbr-btn-outline cbr-btn-sm bg-card">
+            {t("ed.kpi.carryAction")}
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-6 mb-4">
         {data.map((kpi) => (

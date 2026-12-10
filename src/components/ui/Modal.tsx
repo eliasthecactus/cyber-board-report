@@ -85,7 +85,7 @@ export function Modal({ title, description, onClose, children, busy = false, cla
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
+          "relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-card p-6 shadow-xl outline-none",
           className,
         )}
       >
