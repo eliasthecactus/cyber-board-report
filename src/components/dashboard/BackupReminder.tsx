@@ -17,7 +17,7 @@ export function BackupReminder({ lastBackupAt, onBackup }: { lastBackupAt: strin
   return (
     <div
       role="note"
-      className="mb-5 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+      className="mb-5 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between"
     >
       <span className="flex items-start gap-2">
         <HardDriveDownload size={16} className="mt-0.5 shrink-0" aria-hidden />

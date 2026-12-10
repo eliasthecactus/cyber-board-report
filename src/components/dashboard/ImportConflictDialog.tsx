@@ -61,7 +61,7 @@ export function ImportConflictDialog({ conflicts, onCancel, onConfirm }: ImportC
                   <input
                     type="radio"
                     name={`conflict-${conflict.index}`}
-                    className="h-4 w-4 accent-primary"
+                    className="h-4 w-4 accent-primary-ink"
                     checked={resolutions[conflict.index] === resolution}
                     onChange={() => setResolutions({ ...resolutions, [conflict.index]: resolution })}
                   />

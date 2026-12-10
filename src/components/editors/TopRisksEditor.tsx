@@ -2,6 +2,7 @@ import { Risk, Likelihood, Impact, Trend } from "@/types";
 import { createId } from "@/lib/reportFactory";
 import { Trash2 } from "lucide-react";
 import { AiTextarea } from "@/components/ui/AiTextarea";
+import { FieldLabel } from "@/components/ui/FieldLabel";
 import { useT } from "@/lib/i18n";
 
 interface TopRisksEditorProps {
@@ -60,7 +61,7 @@ export default function TopRisksEditor({
           type="checkbox"
           checked={showRiskMatrix}
           onChange={(e) => onShowRiskMatrixChange(e.target.checked)}
-          className="h-4 w-4 shrink-0 accent-primary"
+          className="h-4 w-4 shrink-0 accent-primary-ink"
         />
         <span>
           <span className="block text-sm font-medium text-slate-700">
@@ -143,6 +144,7 @@ export default function TopRisksEditor({
               </label>
             </div>
 
+            <FieldLabel>{t("ed.risks.descriptionLabel")}</FieldLabel>
             <AiTextarea
               aiLabel={t("ed.risks.descriptionLabel")}
               aria-label={t("ed.risks.descriptionLabel")}
@@ -154,7 +156,9 @@ export default function TopRisksEditor({
             />
 
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_200px]">
-              <AiTextarea
+              <div>
+                <FieldLabel>{t("ed.risks.mitigationLabel")}</FieldLabel>
+                <AiTextarea
                 aiLabel={t("ed.risks.mitigationLabel")}
                 aria-label={t("ed.risks.mitigationLabel")}
                 aiContext={riskAiContext(risk)}
@@ -162,7 +166,8 @@ export default function TopRisksEditor({
                 value={risk.mitigation || ""}
                 onValueChange={(value) => updateRisk(risk.id, { mitigation: value })}
                 rows={2}
-              />
+                />
+              </div>
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-slate-500">{t("ed.risks.ownerLabel")}</span>
                 <input

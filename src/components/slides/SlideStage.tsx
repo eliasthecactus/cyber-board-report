@@ -48,7 +48,9 @@ export function SlideStage({ children, mode }: SlideStageProps) {
         visibility: scale > 0 ? "visible" : "hidden",
       }}
     >
+      {/* Slides keep their light look in a dark app, see .slide-surface in globals.css. */}
       <div
+        className="slide-surface"
         style={{
           width: SLIDE_WIDTH,
           height: SLIDE_HEIGHT,

@@ -1,4 +1,5 @@
 import type { AppSettings, OpenRouterRouting, RedactionRule } from "@/types";
+import { isAppearance } from "@/lib/appearance";
 import { AI_PROVIDERS, defaultOpenRouterRouting, isAiProvider } from "@/lib/aiProviders";
 
 export const DEFAULT_OPENROUTER_MODEL = AI_PROVIDERS.openrouter.defaultModel;
@@ -7,6 +8,7 @@ export const DEFAULT_PRIMARY_COLOR = "#1e3a5f";
 export function defaultSettings(): AppSettings {
   return {
     language: "en",
+    appearance: "system",
     aiProvider: "openrouter",
     openRouterApiKey: "",
     openRouterModel: DEFAULT_OPENROUTER_MODEL,
@@ -80,6 +82,7 @@ export function normalizeSettings(input: Partial<AppSettings> | null | undefined
   }
   return {
     language: input.language === "de" ? "de" : "en",
+    appearance: isAppearance(input.appearance) ? input.appearance : base.appearance,
     // Settings saved before providers existed used OpenRouter.
     aiProvider: isAiProvider(input.aiProvider) ? input.aiProvider : base.aiProvider,
     openRouterApiKey: stringOr(input.openRouterApiKey, base.openRouterApiKey),

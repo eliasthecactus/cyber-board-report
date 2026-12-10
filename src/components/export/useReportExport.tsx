@@ -132,7 +132,7 @@ export function useReportExport(onError: (error: unknown) => void) {
 
   const host: ReactNode = (
     <>
-      <div ref={hostRef} aria-hidden style={offscreen}>
+      <div ref={hostRef} aria-hidden className="slide-surface" style={offscreen}>
         {imageSlide}
       </div>
       {printSource &&

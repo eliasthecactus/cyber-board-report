@@ -51,6 +51,7 @@ export function sectionPatch(section: EditorSection, source: Report): Partial<Re
     case "threatLandscape":
       return { threatLandscape: withFreshIds(source.threatLandscape, "threat") };
     case "kpis":
+      // The values stay as a starting point; where they belong in the history is up to carryKpiHistory.
       return { kpis: withFreshIds(source.kpis, "kpi"), explainKpis: source.explainKpis };
     case "incidents":
       return { incidents: withFreshIds(source.incidents, "incident") };

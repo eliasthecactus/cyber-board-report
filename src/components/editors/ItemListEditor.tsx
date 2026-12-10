@@ -75,7 +75,7 @@ export default function ItemListEditor<T extends ListItem>({
               <div key={item.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <div className="mb-2 flex items-center gap-2.5">
                   <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-card"
                     style={{ color: palette.muted }}
                     aria-hidden
                   >

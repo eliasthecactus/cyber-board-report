@@ -3,6 +3,7 @@ import { BookOpen } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS } from "../slideConstants";
+import { CARD_BODY, CARD_PAD, CARD_TITLE } from "../cardType";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, paginate, textLines } from "../pagination";
 
 interface KPIExplanationsSlideProps {
@@ -20,10 +21,11 @@ export function kpisToExplain(report: Report): KPI[] {
 
 /** Estimated height of an explanation card in px, two to a row. */
 export function kpiExplanationHeight(kpi: KPI): number {
-  const width = (CONTENT_WIDTH - 12) / 2 - 32;
-  const name = textLines(kpi.name.toUpperCase(), 12, width, { bold: true }) * 18;
-  const explanation = Math.min(textLines(kpi.explanation ?? "", 15, width, { preLine: true }), EXPLANATION_MAX_LINES) * 20.625;
-  return 32 + name + 6 + explanation;
+  const width = (CONTENT_WIDTH - 12) / 2 - CARD_PAD * 2;
+  const name = textLines(kpi.name, CARD_TITLE.size, width, { bold: true }) * CARD_TITLE.line;
+  const explanation =
+    Math.min(textLines(kpi.explanation ?? "", CARD_BODY.size, width, { preLine: true }), EXPLANATION_MAX_LINES) * CARD_BODY.line;
+  return CARD_PAD * 2 + name + 2 + explanation;
 }
 
 /** The explained KPIs on each of the section's explanation slides. */
@@ -46,22 +48,18 @@ export default function KPIExplanationsSlide({ report, page }: KPIExplanationsSl
       {kpis.length === 0 ? (
         <p className="text-[15px] italic text-slate-400">{t("slide.kpiExplanations.none")}</p>
       ) : (
-        <div className="flex h-full flex-col justify-center">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
             {kpis.map((kpi) => (
               <div key={kpi.id} className="min-w-0 rounded-lg bg-slate-50 p-4">
-                <p className="m-0 text-[12px] font-semibold uppercase tracking-wider text-slate-500">
-                  {kpi.name}
-                </p>
+                <p className={CARD_TITLE.className}>{kpi.name}</p>
                 <p
-                  className="m-0 mt-1.5 line-clamp-5 whitespace-pre-line text-[15px] leading-snug text-slate-700"
+                  className={`m-0 mt-0.5 line-clamp-5 whitespace-pre-line ${CARD_BODY.className}`}
                   style={{ WebkitLineClamp: EXPLANATION_MAX_LINES }}
                 >
                   {kpi.explanation}
                 </p>
               </div>
             ))}
-          </div>
         </div>
       )}
     </SlideFrame>

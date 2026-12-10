@@ -25,9 +25,9 @@ code that validates and upgrades data is `normalizeReport` in
 | `hideEmptySlides` | boolean | Drop slides without content from preview and exports |
 | `explainKpis` | boolean | Add a slide before the KPIs with each KPI's `explanation` |
 | `executiveSummary`, `executiveSummaryHighlight` | string | |
-| `topRisks` | Risk[] | `likelihood`/`businessImpact`: `low` `medium` `high` `critical`; `trend`: `improving` `stable` `worsening`; `mitigation`, `owner` are free text shown in the board brief |
+| `topRisks` | Risk[] | Slides show them sorted by likelihood plus impact, highest first; that order gives each risk its number. `likelihood`/`businessImpact`: `low` `medium` `high` `critical`; `trend`: `improving` `stable` `worsening`; `mitigation`, `owner` are free text shown in the board brief |
 | `threatLandscape`, `processItems`, `humanItems`, `technologyItems` | Item[] | `{ id, text, detail, trend: "more" \| "stable" \| "less" }`; items with empty `text` are dropped |
-| `kpis` | KPI[] | `value`, optional `targetValue`, `trend` (`up` `stable` `down`), `direction` (`higher` \| `lower` is better), `explanation`, `historicalData: { quarter: "Q1-2026", value }[]` |
+| `kpis` | KPI[] | `value`, optional `targetValue`, `trend` (`up` `stable` `down`), `direction` (`higher` \| `lower` is better), `explanation`, `historicalData: { quarter: "Q1-2026", value }[]`. The history holds earlier quarters only; the current quarter is `value`. Copying the KPIs from, or duplicating, an earlier report adds that report's values to the history (KPIs are matched by name) |
 | `incidents` | Incident[] | `severity` level plus free-text impact, outcome, lessons |
 | `initiatives` | Initiative[] | `status`: `on-track` `at-risk` `delayed` `not-started`; `progress` 0–100 |
 | `outlook` | string | |
@@ -89,6 +89,7 @@ grid and a block that overlaps an earlier one is dropped.
   "reports": [ /* Report[] */ ],
   "settings": {
     "language": "en",         // "en" | "de"
+    "appearance": "system",   // "system" | "light" | "dark"; a device preference, not restored on import
     "aiProvider": "openrouter", // "openrouter" | "openai" | "anthropic" | "azure" | "custom"
     "openRouterApiKey": "",   // all *ApiKey fields are empty unless explicitly included on export
     "openRouterModel": "…",

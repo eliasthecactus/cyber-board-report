@@ -28,7 +28,7 @@ export function Toast({ message, onDismiss, action, duration = 8000 }: ToastProp
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white shadow-lg"
+      className="fixed bottom-4 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-white/10 bg-slate-900 px-4 scheme-light py-3 text-sm text-white shadow-lg"
     >
       <span>{message}</span>
       {action && (

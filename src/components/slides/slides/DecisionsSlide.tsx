@@ -3,6 +3,7 @@ import { Gavel } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { SlideFrame } from "../SlideFrame";
 import { SLIDE_LIMITS, useAccent } from "../slideConstants";
+import { CARD_BODY, CARD_PAD, CARD_TITLE } from "../cardType";
 import { CONTENT_HEIGHT, CONTENT_WIDTH, LABEL_ALLOWANCE, paginate, textLines } from "../pagination";
 
 interface DecisionsSlideProps {
@@ -10,12 +11,15 @@ interface DecisionsSlideProps {
   page: number;
 }
 
-/** Estimated height of a decision card in px. Its vertical padding is 14 px so that four short decisions fit on a slide. */
+/** Estimated height of a decision card in px. */
 export function decisionHeight(decision: Decision): number {
-  const width = CONTENT_WIDTH - 32 - 40;
-  const title = Math.max(textLines(decision.title, 18, width, { bold: true }) * 27, 28);
-  const body = [decision.rationale, decision.impact].reduce((sum, value) => sum + textLines(`${LABEL_ALLOWANCE} ${value}`, 15, width) * 22.5, 0);
-  return 28 + title + 6 + body + 4;
+  const width = CONTENT_WIDTH - CARD_PAD * 2 - 40;
+  const title = Math.max(textLines(decision.title, CARD_TITLE.size, width, { bold: true }) * CARD_TITLE.line, 28);
+  const body = [decision.rationale, decision.impact].reduce(
+    (sum, value) => sum + textLines(`${LABEL_ALLOWANCE} ${value}`, CARD_BODY.size, width) * CARD_BODY.line,
+    0,
+  );
+  return CARD_PAD * 2 + title + 6 + body + 4;
 }
 
 /** The decisions on each of the section's slides. */
@@ -36,9 +40,9 @@ export default function DecisionsSlide({ report, page }: DecisionsSlideProps) {
       {report.decisionsRequired.length === 0 ? (
         <p className="text-[15px] italic text-slate-400">{t("slide.decisions.none")}</p>
       ) : (
-        <div className="flex h-full flex-col justify-center gap-3">
+        <div className="flex flex-col gap-3">
           {decisions.map((decision, idx) => (
-            <div key={decision.id} className="rounded-lg bg-slate-50 px-4 py-3.5">
+            <div key={decision.id} className="rounded-lg bg-slate-50 p-4">
               <div className="mb-1.5 flex items-center gap-3">
                 <span
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[13px] font-bold"
@@ -46,9 +50,9 @@ export default function DecisionsSlide({ report, page }: DecisionsSlideProps) {
                 >
                   {first + idx + 1}
                 </span>
-                <h3 className="m-0 text-[18px] font-bold text-slate-900">{decision.title}</h3>
+                <h3 className={CARD_TITLE.className}>{decision.title}</h3>
               </div>
-              <div className="ml-10 flex flex-col gap-1 text-[15px] text-slate-600">
+              <div className={`ml-10 flex flex-col gap-1 ${CARD_BODY.className}`}>
                 <p className="m-0">
                   <span className="font-semibold text-slate-700">
                     {t("slide.decisions.rationale")}

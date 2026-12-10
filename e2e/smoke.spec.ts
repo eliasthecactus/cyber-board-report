@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 /** Fail the test on CSP violations or uncaught errors. */
@@ -49,7 +49,10 @@ test("create, edit, preview and export a report", async ({ page }) => {
   await page.getByRole("button", { name: "Export" }).click();
   const pdfDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: /PDF image/ }).click();
-  expect((await pdfDownload).suggestedFilename()).toBe("q3-2026-board-report.pdf");
+  const pdf = await pdfDownload;
+  expect(pdf.suggestedFilename()).toBe("q3-2026-board-report.pdf");
+  // Two rendered slides. A capture that misses the slide still gives a valid PDF, of blank pages of 2 kB each.
+  expect(statSync(await pdf.path()).size).toBeGreaterThan(40_000);
 
   expect(errors).toEqual([]);
 });
@@ -123,7 +126,8 @@ test("edits survive a reload and deletes can be undone", async ({ page }) => {
   await expect(page.getByLabel("Report Title")).toHaveValue("Resilience review");
   await page.getByRole("button", { name: "Back to dashboard" }).click();
 
-  await page.getByRole("button", { name: "Delete: Q1 2027" }).click();
+  await page.getByRole("button", { name: "More actions: Q1 2027" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(card).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(card).toBeVisible();
@@ -193,4 +197,71 @@ test("shows the app version from package.json", async ({ page }) => {
   const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
   await page.goto("./");
   await expect(page.getByText(`Version ${version}`, { exact: false })).toBeVisible();
+});
+
+test("the report card menu works with the keyboard", async ({ page }) => {
+  await createReport(page, "Q2", "2027");
+  await page.getByRole("button", { name: "Back to dashboard" }).click();
+  const more = page.getByRole("button", { name: "More actions: Q2 2027" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
+
+test("duplicating a report into a later quarter keeps its KPI values as history", async ({ page }) => {
+  await createReport(page, "Q1", "2027");
+  await page.getByRole("button", { name: "KPIs" }).click();
+  await page.getByRole("button", { name: "Add KPI" }).click();
+  await page.getByLabel("KPI name").fill("Patch rate");
+  await page.getByLabel("Current Value").fill("42");
+  await page.getByRole("button", { name: "Back to dashboard" }).click();
+
+  await page.getByRole("button", { name: "More actions: Q1 2027" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Quarter").selectOption("Q2");
+  await dialog.getByLabel("Year").fill("2027");
+  await dialog.getByRole("button", { name: "Duplicate" }).click();
+
+  await page.getByRole("button", { name: "Edit: Q2 2027" }).click();
+  await page.getByRole("button", { name: "KPIs" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Q1-2027: 42" })).toBeVisible();
+});
+
+test("demo data: top risks continue on a second slide, and slides stay light in the dark look", async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Load demo data" }).click();
+  await expect(page.getByRole("article")).toHaveCount(4);
+
+  // The app is dark ...
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await background()).toBe("rgb(11, 18, 32)");
+
+  // ... the newest report's deck is not.
+  await page.getByRole("button", { name: /^View: / }).first().click();
+  await page.getByRole("button", { name: "Go to slide 3", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Top Risks/ })).toContainText("1/2");
+  await expect(page.getByText("Ransomware on production systems")).toBeVisible();
+  const slideBackground = await page.locator(".slide-surface > *").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(slideBackground).toBe("rgb(255, 255, 255)");
+
+  await page.getByRole("button", { name: "Go to slide 4", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Top Risks/ })).toContainText("2/2");
+  await expect(page.getByText("Cloud misconfiguration")).toBeVisible();
+
+  // The setting overrides the device.
+  await page.goto("./#/profile");
+  await page.getByLabel("Appearance").selectOption("light");
+  expect(await background()).toBe("rgb(248, 250, 252)");
+  await page.reload();
+  expect(await background()).toBe("rgb(248, 250, 252)");
+
+  expect(errors).toEqual([]);
 });

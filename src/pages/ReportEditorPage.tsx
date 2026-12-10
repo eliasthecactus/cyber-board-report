@@ -10,7 +10,6 @@ import {
   Globe,
   Handshake,
   History,
-  Info,
   Loader2,
   Pen,
   Play,
@@ -29,9 +28,9 @@ import IncidentsEditor from "@/components/editors/IncidentsEditor";
 import InitiativesEditor from "@/components/editors/InitiativesEditor";
 import ItemListEditor from "@/components/editors/ItemListEditor";
 import KPIEditor from "@/components/editors/KPIEditor";
+import { carryKpiHistory } from "@/lib/kpiHistory";
 import OutlookEditor from "@/components/editors/OutlookEditor";
 import TopRisksEditor from "@/components/editors/TopRisksEditor";
-import { slideForSection } from "@/components/slides/slideRegistry";
 import { QuarterDialog } from "@/components/QuarterDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageMessage, PageSpinner } from "@/components/ui/PageState";
@@ -112,6 +111,7 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
   const lang = useLanguage();
   const [report, setReport] = useState<Report | null>(null);
   const [priorReport, setPriorReport] = useState<Report | null>(null);
+  const [allReports, setAllReports] = useState<Report[]>([]);
   const [activeSection, setActiveSection] = useState<EditorSection>("details");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -132,8 +132,11 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
         setLoading(false);
 
         if (storedReport) {
-          const prior = findPriorReport(await listReports(), storedReport);
-          if (!cancelled) setPriorReport(prior);
+          const reports = await listReports();
+          if (!cancelled) {
+            setAllReports(reports);
+            setPriorReport(findPriorReport(reports, storedReport));
+          }
         }
       } catch (error) {
         if (!cancelled) {
@@ -193,13 +196,12 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
     return <PageMessage title={loadError ? describeError(t, loadError) : t("editor.reportNotFound")} />;
   }
 
-  const capacity = activeSection === "details" ? undefined : slideForSection(activeSection)?.capacity?.(report);
   const listKeys = activeSection in listEditorKeys ? listEditorKeys[activeSection as ListSection] : null;
 
   return (
     <main className="app-shell min-h-screen">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -257,7 +259,7 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
         {/* Sidebar */}
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <nav
-            className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+            className="rounded-xl border border-slate-200 bg-card p-3 shadow-sm"
             aria-label={t("editor.reportSections")}
           >
             <div className="mb-3 border-b border-slate-100 pb-3">
@@ -290,7 +292,7 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
         </aside>
 
         {/* Editor panel */}
-        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-card p-4 shadow-sm sm:p-6">
           <div className="mb-6 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -315,16 +317,6 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
               </button>
             )}
           </div>
-
-          {capacity && capacity.total > capacity.max && (
-            <div
-              role="note"
-              className="mb-5 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"
-            >
-              <Info size={16} className="mt-0.5 shrink-0" aria-hidden />
-              {t("editor.slideCapacity", { max: capacity.max, total: capacity.total })}
-            </div>
-          )}
 
           <ReportContextProvider getContext={getAiContext}>
             {activeSection === "details" && (
@@ -376,6 +368,7 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
                 onUpdate={(data) => handleSectionUpdate("kpis", data)}
                 reportQuarter={report.quarter}
                 reportYear={report.year}
+                carried={carryKpiHistory(report.kpis, report, allReports)}
                 explainKpis={report.explainKpis}
                 onExplainKpisChange={(value) => handlePatch({ explainKpis: value })}
               />
@@ -431,7 +424,10 @@ export default function ReportEditorPage({ reportId }: ReportEditorPageProps) {
           confirmLabel={t("editor.importSectionAction")}
           onCancel={() => setConfirmImport(false)}
           onConfirm={() => {
-            handlePatch(sectionPatch(activeSection, priorReport));
+            const patch = sectionPatch(activeSection, priorReport);
+            // Copied KPIs start with last quarter's values, which now belong to the history.
+            if (patch.kpis) patch.kpis = carryKpiHistory(patch.kpis, report, allReports).kpis;
+            handlePatch(patch);
             setConfirmImport(false);
           }}
         />
